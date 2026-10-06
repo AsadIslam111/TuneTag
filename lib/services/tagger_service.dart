@@ -1,0 +1,568 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audiotags/audiotags.dart';
+import '../models/track.dart';
+
+class RenameResult {
+  final bool success;
+  final String message;
+  final String? newPath;
+  final bool isAlreadyNamed;
+
+  RenameResult({
+    required this.success,
+    required this.message,
+    this.newPath,
+    this.isAlreadyNamed = false,
+  });
+}
+
+class TaggerService {
+  static const String prefKeyFolder = 'selected_music_folder';
+  static const String prefKeyTemplate = 'rename_template';
+  static String renameTemplate = '%artist% - %title%';
+
+  static const MethodChannel _mediaScannerChannel =
+      MethodChannel('com.tunetag.mp3tageditor/media_scanner');
+
+  /// Scan file with Android MediaScanner so music players register changes
+  static Future<void> scanMediaFile(String path) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _mediaScannerChannel.invokeMethod('scanFile', {'path': path});
+    } catch (_) {}
+  }
+
+  /// Load rename template from persistent storage
+  static Future<void> loadRenameTemplate() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(prefKeyTemplate);
+      if (saved != null && saved.trim().isNotEmpty) {
+        renameTemplate = saved.trim();
+      }
+    } catch (_) {}
+  }
+
+  /// Save rename template to persistent storage
+  static Future<void> saveRenameTemplate(String template) async {
+    try {
+      renameTemplate = template.trim();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(prefKeyTemplate, renameTemplate);
+    } catch (_) {}
+  }
+
+  /// Requests storage/audio permissions for Android
+  static Future<bool> requestStoragePermission() async {
+    if (!Platform.isAndroid) return true;
+
+    // Check Android 11+ manage external storage for file rename/tag write
+    if (await Permission.manageExternalStorage.isGranted) {
+      return true;
+    }
+
+    final manageStatus = await Permission.manageExternalStorage.request();
+    if (manageStatus.isGranted) {
+      return true;
+    }
+
+    // Check Android 13+ audio permission
+    if (await Permission.audio.request().isGranted) {
+      return true;
+    }
+
+    // Try standard storage permission
+    final status = await Permission.storage.request();
+    return status.isGranted;
+  }
+
+  /// Lets the user pick their music directory using Android SAF folder picker
+  static Future<String?> pickMusicFolder() async {
+    try {
+      await requestStoragePermission();
+      String? selectedDirectory = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'Select your Music folder',
+      );
+
+      if (selectedDirectory != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(prefKeyFolder, selectedDirectory);
+      }
+      return selectedDirectory;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Gets previously saved music folder from SharedPreferences
+  static Future<String?> getSavedMusicFolder() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(prefKeyFolder);
+    if (saved != null && Directory(saved).existsSync()) {
+      return saved;
+    }
+
+    // Default Android Music folder fallback
+    const defaultAndroidMusic = '/storage/emulated/0/Music';
+    if (Platform.isAndroid && Directory(defaultAndroidMusic).existsSync()) {
+      return defaultAndroidMusic;
+    }
+    return null;
+  }
+
+  /// Supported audio file extensions (lowercase)
+  static const Set<String> supportedExtensions = {
+    '.mp3',
+    '.flac',
+    '.m4a',
+    '.opus',
+    '.ogg',
+    '.wav',
+    '.aac',
+    '.oga',
+  };
+
+  /// Checks if a file path is a supported audio track
+  static bool isSupportedAudioFile(String path) {
+    final ext = p.extension(path).toLowerCase();
+    return supportedExtensions.contains(ext);
+  }
+
+  /// Scans a directory for supported audio files and parses tags
+  static Future<List<Track>> scanMusicFolder(String folderPath) async {
+    final dir = Directory(folderPath);
+    if (!dir.existsSync()) return [];
+
+    final List<Track> tracks = [];
+
+    try {
+      final entities = dir.listSync(recursive: true, followLinks: false);
+      for (var entity in entities) {
+        if (entity is File && isSupportedAudioFile(entity.path)) {
+          try {
+            final track = await parseAudioFile(entity);
+            tracks.add(track);
+          } catch (_) {
+            // Fallback for file read error
+            final filename = p.basename(entity.path);
+            tracks.add(Track(
+              id: entity.path,
+              filePath: entity.path,
+              filename: filename,
+              title: p.basenameWithoutExtension(filename),
+            ));
+          }
+        }
+      }
+    } catch (_) {}
+
+    return tracks;
+  }
+
+  /// Parses metadata for any supported audio file (with pure Dart ID3v2 fast path for MP3,
+  /// and AudioTags.read for FLAC, OPUS, OGG, M4A, etc.)
+  static Future<Track> parseAudioFile(File file) async {
+    final ext = p.extension(file.path).toLowerCase();
+    if (ext == '.mp3') {
+      try {
+        final mp3Track = await parseMp3File(file);
+        if (mp3Track.title.isNotEmpty || mp3Track.artist.isNotEmpty || mp3Track.hasCover) {
+          return mp3Track;
+        }
+      } catch (_) {}
+    }
+
+    // Use AudioTags library for other audio formats or as MP3 fallback
+    try {
+      final tag = await AudioTags.read(file.path);
+      if (tag != null) {
+        final stat = await file.stat();
+        final sizeMb = (stat.size / (1024 * 1024)).toDouble();
+        Uint8List? coverBytes;
+        if (tag.pictures.isNotEmpty) {
+          coverBytes = tag.pictures.first.bytes;
+        }
+
+        final durationFormatted = tag.duration != null && tag.duration! > 0
+            ? '${(tag.duration! ~/ 60)}:${(tag.duration! % 60).toString().padLeft(2, '0')}'
+            : '3:30';
+
+        return Track(
+          id: file.path,
+          filePath: file.path,
+          filename: p.basename(file.path),
+          title: tag.title ?? '',
+          artist: tag.trackArtist ?? '',
+          album: tag.album ?? '',
+          year: tag.year != null ? tag.year.toString() : '',
+          genre: tag.genre ?? '',
+          trackNo: tag.trackNumber != null ? tag.trackNumber.toString() : '',
+          discNo: tag.discNumber != null ? tag.discNumber.toString() : '',
+          lyrics: tag.lyrics ?? '',
+          hasCover: coverBytes != null,
+          coverBytes: coverBytes,
+          sizeMb: double.parse(sizeMb.toStringAsFixed(1)),
+          durationFormatted: durationFormatted,
+          bitrate: 320,
+        );
+      }
+    } catch (_) {}
+
+    // Fallback to pure ID3v2 parser or basic info
+    if (ext == '.mp3') {
+      return await parseMp3File(file);
+    }
+
+    final stat = await file.stat();
+    final filename = p.basename(file.path);
+    return Track(
+      id: file.path,
+      filePath: file.path,
+      filename: filename,
+      title: p.basenameWithoutExtension(filename),
+      sizeMb: double.parse((stat.size / (1024 * 1024)).toStringAsFixed(1)),
+    );
+  }
+
+  /// Pure Dart ID3v2 reader for MP3
+  static Future<Track> parseMp3File(File file) async {
+    final filename = p.basename(file.path);
+    final stat = await file.stat();
+    final sizeMb = (stat.size / (1024 * 1024)).toDouble();
+
+    String title = '';
+    String artist = '';
+    String album = '';
+    String year = '';
+    String genre = '';
+    String trackNo = '';
+    String lyrics = '';
+    Uint8List? coverBytes;
+
+    RandomAccessFile? raf;
+    try {
+      raf = await file.open(mode: FileMode.read);
+      final headerBytes = await raf.read(10);
+
+      // Check ID3 header 'ID3'
+      if (headerBytes.length >= 10 &&
+          headerBytes[0] == 0x49 &&
+          headerBytes[1] == 0x44 &&
+          headerBytes[2] == 0x33) {
+        final version = headerBytes[3];
+        final tagSize = _parseSynchsafe(headerBytes, 6);
+
+        if (tagSize > 0 && tagSize < 10 * 1024 * 1024) {
+          final tagData = await raf.read(tagSize);
+          int offset = 0;
+
+          while (offset + 10 < tagData.length) {
+            // Frame ID (4 chars)
+            final frameId = String.fromCharCodes(tagData.sublist(offset, offset + 4));
+            if (frameId.codeUnits.any((c) => c < 32 || c > 126)) break;
+
+            // Frame size
+            int frameSize = 0;
+            if (version == 4) {
+              frameSize = _parseSynchsafe(tagData, offset + 4);
+            } else {
+              // ID3v2.3 uses regular 32-bit big endian integer
+              frameSize = (tagData[offset + 4] << 24) |
+                          (tagData[offset + 5] << 16) |
+                          (tagData[offset + 6] << 8) |
+                          tagData[offset + 7];
+            }
+
+            offset += 10; // Skip frame header (4 ID + 4 Size + 2 Flags)
+            if (frameSize <= 0 || offset + frameSize > tagData.length) break;
+
+            final frameBytes = tagData.sublist(offset, offset + frameSize);
+
+            if (frameId == 'TIT2') {
+              title = _decodeTextFrame(frameBytes);
+            } else if (frameId == 'TPE1') {
+              artist = _decodeTextFrame(frameBytes);
+            } else if (frameId == 'TALB') {
+              album = _decodeTextFrame(frameBytes);
+            } else if (frameId == 'TDRC' || frameId == 'TYER') {
+              year = _decodeTextFrame(frameBytes);
+              if (year.length > 4) year = year.substring(0, 4);
+            } else if (frameId == 'TCON') {
+              genre = _decodeTextFrame(frameBytes);
+            } else if (frameId == 'TRCK') {
+              trackNo = _decodeTextFrame(frameBytes);
+            } else if (frameId == 'USLT') {
+              lyrics = _decodeLyricsFrame(frameBytes);
+            } else if (frameId == 'APIC' && coverBytes == null) {
+              coverBytes = _decodeApicFrame(frameBytes);
+            }
+
+            offset += frameSize;
+          }
+        }
+      }
+    } catch (_) {
+    } finally {
+      await raf?.close();
+    }
+
+    return Track(
+      id: file.path,
+      filePath: file.path,
+      filename: filename,
+      title: title,
+      artist: artist,
+      album: album,
+      year: year,
+      genre: genre,
+      trackNo: trackNo,
+      lyrics: lyrics,
+      hasCover: coverBytes != null,
+      coverBytes: coverBytes,
+      sizeMb: double.parse(sizeMb.toStringAsFixed(1)),
+      durationFormatted: '3:30',
+      bitrate: 320,
+    );
+  }
+
+  static int _parseSynchsafe(Uint8List bytes, int offset) {
+    return ((bytes[offset] & 0x7F) << 21) |
+           ((bytes[offset + 1] & 0x7F) << 14) |
+           ((bytes[offset + 2] & 0x7F) << 7) |
+           (bytes[offset + 3] & 0x7F);
+  }
+
+  static String _decodeTextFrame(Uint8List bytes) {
+    if (bytes.length <= 1) return '';
+    final encoding = bytes[0];
+    final textBytes = bytes.sublist(1);
+
+    try {
+      if (encoding == 3) {
+        return utf8.decode(textBytes, allowMalformed: true).trim();
+      } else if (encoding == 1 || encoding == 2) {
+        // UTF-16
+        final buffer = textBytes.buffer.asUint16List(textBytes.offsetInBytes, textBytes.lengthInBytes ~/ 2);
+        return String.fromCharCodes(buffer).replaceAll('\u0000', '').trim();
+      } else {
+        return latin1.decode(textBytes, allowInvalid: true).trim();
+      }
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static String _decodeLyricsFrame(Uint8List bytes) {
+    if (bytes.length < 5) return '';
+    // Byte 0: encoding, Bytes 1-3: language (e.g. 'eng')
+    int contentOffset = 4;
+    // Skip descriptor until null terminator
+    while (contentOffset < bytes.length && bytes[contentOffset] != 0) {
+      contentOffset++;
+    }
+    contentOffset++; // Skip null byte
+    if (contentOffset >= bytes.length) return '';
+
+    return utf8.decode(bytes.sublist(contentOffset), allowMalformed: true).trim();
+  }
+
+  static Uint8List? _decodeApicFrame(Uint8List bytes) {
+    if (bytes.length < 32) return null;
+
+    // Search for known image file headers (JPEG, PNG, WebP, GIF) within the APIC frame.
+    // In ID3v2 APIC, header fields (encoding, mime, picType, description) precede the image.
+    for (int i = 4; i < bytes.length - 16; i++) {
+      // JPEG magic: FF D8 FF
+      if (bytes[i] == 0xFF && bytes[i + 1] == 0xD8 && bytes[i + 2] == 0xFF) {
+        final imgBytes = bytes.sublist(i);
+        return imgBytes.length >= 64 ? imgBytes : null;
+      }
+      // PNG magic: 89 50 4E 47 (\x89PNG)
+      if (bytes[i] == 0x89 && bytes[i + 1] == 0x50 && bytes[i + 2] == 0x4E && bytes[i + 3] == 0x47) {
+        final imgBytes = bytes.sublist(i);
+        return imgBytes.length >= 64 ? imgBytes : null;
+      }
+      // WebP magic: 'RIFF' .... 'WEBP'
+      if (bytes[i] == 0x52 && bytes[i + 1] == 0x49 && bytes[i + 2] == 0x46 && bytes[i + 3] == 0x46 &&
+          i + 11 < bytes.length &&
+          bytes[i + 8] == 0x57 && bytes[i + 9] == 0x45 && bytes[i + 10] == 0x42 && bytes[i + 11] == 0x50) {
+        final imgBytes = bytes.sublist(i);
+        return imgBytes.length >= 64 ? imgBytes : null;
+      }
+      // GIF magic: 'GIF87a' or 'GIF89a'
+      if (bytes[i] == 0x47 && bytes[i + 1] == 0x49 && bytes[i + 2] == 0x46 && bytes[i + 3] == 0x38) {
+        final imgBytes = bytes.sublist(i);
+        return imgBytes.length >= 64 ? imgBytes : null;
+      }
+    }
+
+    return null;
+  }
+
+  static String generateFilename(Track track, {String? customTemplate}) {
+    final pattern = customTemplate ?? renameTemplate;
+    final artist = track.artist.isNotEmpty ? track.artist : 'Unknown Artist';
+    final title = track.title.isNotEmpty ? track.title : track.displayTitle;
+    final album = track.album.isNotEmpty ? track.album : 'Unknown Album';
+    final year = track.year;
+    final trackNo = track.trackNo.isNotEmpty ? track.trackNo.padLeft(2, '0') : '01';
+
+    String result = pattern
+        .replaceAll('%artist%', artist)
+        .replaceAll('%title%', title)
+        .replaceAll('%album%', album)
+        .replaceAll('%year%', year)
+        .replaceAll('%track%', trackNo);
+
+    result = result.replaceAll(RegExp(r'[\\/*?:"<>|]'), '').trim();
+    if (result.isEmpty) result = 'Untitled';
+
+    // Preserve the original extension (e.g. .opus, .flac, .m4a, .mp3)
+    final originalExt = p.extension(track.filePath).toLowerCase();
+    final ext = originalExt.isNotEmpty ? originalExt : '.mp3';
+    return '$result$ext';
+  }
+
+  static Future<bool> writeTags(Track track) async {
+    try {
+      final pictures = <Picture>[];
+      if (track.coverBytes != null && track.coverBytes!.isNotEmpty) {
+        pictures.add(Picture(
+          pictureType: PictureType.coverFront,
+          bytes: track.coverBytes!,
+        ));
+      }
+
+      final tag = Tag(
+        title: track.title.isNotEmpty ? track.title : null,
+        trackArtist: track.artist.isNotEmpty ? track.artist : null,
+        album: track.album.isNotEmpty ? track.album : null,
+        year: int.tryParse(track.year),
+        genre: track.genre.isNotEmpty ? track.genre : null,
+        trackNumber: int.tryParse(track.trackNo),
+        discNumber: int.tryParse(track.discNo),
+        lyrics: track.lyrics.isNotEmpty ? track.lyrics : null,
+        pictures: pictures,
+      );
+
+      await AudioTags.write(track.filePath, tag);
+      await scanMediaFile(track.filePath);
+      return true;
+    } catch (e) {
+      debugPrint('Error writing tags: $e');
+      return false;
+    }
+  }
+
+  static Future<RenameResult> renameFile(Track track, String newFilename) async {
+    // 1. Sanitize the filename
+    String cleaned = newFilename.replaceAll(RegExp(r'[\\/*?:"<>|]'), '').trim();
+    if (cleaned.isEmpty) {
+      return RenameResult(
+        success: false,
+        message: 'Invalid filename: name cannot be empty.',
+      );
+    }
+
+    // Ensure the filename retains an audio extension (prefer track's original extension)
+    final originalExt = p.extension(track.filePath).toLowerCase();
+    final fallbackExt = originalExt.isNotEmpty ? originalExt : '.mp3';
+    if (!cleaned.contains('.')) {
+      cleaned = '$cleaned$fallbackExt';
+    } else {
+      final newExt = p.extension(cleaned).toLowerCase();
+      if (!supportedExtensions.contains(newExt)) {
+        cleaned = '$cleaned$fallbackExt';
+      }
+    }
+
+    // 2. Check if already named that
+    if (track.filename == cleaned) {
+      return RenameResult(
+        success: true,
+        isAlreadyNamed: true,
+        message: 'File is already named "$cleaned".',
+      );
+    }
+
+    // 3. Check storage management permission on Android
+    if (Platform.isAndroid) {
+      final hasManagePerm = await Permission.manageExternalStorage.isGranted;
+      if (!hasManagePerm) {
+        final reqStatus = await Permission.manageExternalStorage.request();
+        if (!reqStatus.isGranted) {
+          final storageGranted = await Permission.storage.isGranted;
+          if (!storageGranted) {
+            return RenameResult(
+              success: false,
+              message:
+                  'Storage permission is required on Android to rename audio files.',
+            );
+          }
+        }
+      }
+    }
+
+    try {
+      final file = File(track.filePath);
+      final parentDir = file.parent.path;
+      final newPath = p.join(parentDir, cleaned);
+
+      // 4. Handle files not present on disk (e.g. demo tracks or missing files)
+      if (!await file.exists()) {
+        final oldName = track.filename;
+        track.filePath = newPath;
+        track.filename = cleaned;
+        return RenameResult(
+          success: true,
+          newPath: newPath,
+          message: 'Renamed "$oldName" to "$cleaned" (in-session track).',
+        );
+      }
+
+      // 5. Check if another file with this name already exists
+      if (newPath != track.filePath && await File(newPath).exists()) {
+        return RenameResult(
+          success: false,
+          message: 'A file named "$cleaned" already exists in this folder.',
+        );
+      }
+
+      // 6. Perform file renaming with copy/delete fallback
+      final oldPath = track.filePath;
+      final oldName = track.filename;
+      try {
+        await file.rename(newPath);
+      } catch (_) {
+        await file.copy(newPath);
+        await file.delete();
+      }
+
+      track.filePath = newPath;
+      track.filename = cleaned;
+
+      // 7. Inform Android MediaScanner
+      await scanMediaFile(oldPath);
+      await scanMediaFile(newPath);
+
+      return RenameResult(
+        success: true,
+        newPath: newPath,
+        message: 'Successfully renamed "$oldName" to "$cleaned".',
+      );
+    } catch (e) {
+      return RenameResult(
+        success: false,
+        message: 'Failed to rename file: ${e.toString()}',
+      );
+    }
+  }
+}
+
