@@ -3,6 +3,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../models/track.dart';
 import '../services/tagger_service.dart';
 import 'single_tag_editor_screen.dart';
+import 'batch_tag_editor_screen.dart';
 import 'settings_screen.dart';
 
 class LibraryScreen extends StatefulWidget {
@@ -916,6 +917,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                           ),
                           onPressed: _selectedIds.isEmpty ? null : _batchRenameSelectedTracks,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          icon: const Icon(Icons.edit_note, size: 16),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Batch Edit', style: TextStyle(fontSize: 12)),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                          onPressed: _selectedIds.isEmpty
+                              ? null
+                              : () {
+                                  final selectedTracks = _tracks.where((t) => _selectedIds.contains(t.id)).toList();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => BatchTagEditorScreen(selectedTracks: selectedTracks),
+                                    ),
+                                  ).then((_) => setState(() {}));
+                                },
                         ),
                       ),
                     ],

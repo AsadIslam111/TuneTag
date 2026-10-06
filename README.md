@@ -13,8 +13,8 @@ A modern Material 3 MP3 Tag Editor Android application built with Flutter, desig
 - **Music Library Browser:** Instant search, sorting, tag health filters (*Missing Tags*, *Organized*), and built-in audio preview player.
 - **File Renaming Templates:** Custom pattern tokens (`%artist% - %title%`, `%track% - %title%`, etc.).
 - **Android Storage Ready:** Support for Android 13+ granular media permissions and Scoped Storage.
-
-*(Note: Batch tag editing is scheduled for the upcoming v1.1.0 update on the `feature/batch-editor` branch).*
+- **Batch Tag Editing:** Multi-select audio tracks to edit shared album, artist, genre, release year, or cover art in bulk.
+- **Batch File Renaming:** Automatically rename multiple files simultaneously using custom token templates.
 
 ---
 
@@ -37,8 +37,9 @@ tunetag/
     │   └── lrclib_service.dart            # LRCLIB synced/plain lyrics client
     └── screens/
         ├── permission_screen.dart         # Storage permission onboarding
-        ├── library_screen.dart            # Music Library Browser
+        ├── library_screen.dart            # Music Library Browser with multi-select
         ├── single_tag_editor_screen.dart  # Single Tag Editor
+        ├── batch_tag_editor_screen.dart   # Batch Tag Editor (V1.1)
         └── settings_screen.dart           # App Settings & Preferences
 ```
 
