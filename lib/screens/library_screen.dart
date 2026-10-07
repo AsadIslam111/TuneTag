@@ -514,10 +514,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(9),
+                image: const DecorationImage(
+                  image: AssetImage('assets/images/logo.png'),
+                  fit: BoxFit.cover,
+                ),
               ),
-              child: Icon(Icons.music_note, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 20),
             ),
             const SizedBox(width: 10),
             Column(

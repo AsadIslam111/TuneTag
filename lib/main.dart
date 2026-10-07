@@ -3,6 +3,7 @@ import 'theme/app_theme.dart';
 import 'services/tagger_service.dart';
 import 'screens/permission_screen.dart';
 import 'screens/library_screen.dart';
+import 'models/track.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,30 +49,43 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
   }
 
   Future<void> _checkSavedFolder() async {
-    // Check if the user has previously selected a music directory
+    final stopwatch = Stopwatch()..start();
+
+    // Check if user has previously selected a music directory
     final savedFolder = await TaggerService.getSavedMusicFolder();
 
-    if (!mounted) return;
-
+    List<Track> tracks = [];
     if (savedFolder != null) {
-      final tracks = await TaggerService.scanMusicFolder(savedFolder);
-      if (tracks.isNotEmpty && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => LibraryScreen(tracks: tracks, folderPath: savedFolder),
-          ),
-        );
-        return;
-      }
+      tracks = await TaggerService.scanMusicFolder(savedFolder);
+    }
+
+    // Allow the smooth loading animation to complete at least one cycle (~1.8s)
+    final elapsed = stopwatch.elapsedMilliseconds;
+    if (elapsed < 1800) {
+      await Future.delayed(Duration(milliseconds: 1800 - elapsed));
     }
 
     if (!mounted) return;
-    // Otherwise, direct user to Permission & Folder Selection Screen
+
+    if (savedFolder != null && tracks.isNotEmpty) {
+      Navigator.pushReplacement(
+        context,
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => LibraryScreen(tracks: tracks, folderPath: savedFolder),
+          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 400),
+        ),
+      );
+      return;
+    }
+
+    // Otherwise direct user to Permission & Folder Selection Screen
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => const PermissionScreen(),
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => const PermissionScreen(),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+        transitionDuration: const Duration(milliseconds: 400),
       ),
     );
   }
@@ -79,19 +93,34 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: const Color(0xFF0D1523),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(
+            Image.asset(
+              'assets/images/loading_animation.gif',
+              width: 190,
+              height: 190,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 20),
+            const Text(
               'TuneTag',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 26,
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurface,
+                color: Colors.white,
+                letterSpacing: 1.0,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Loading music library...',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.white.withValues(alpha: 0.65),
+                letterSpacing: 0.3,
               ),
             ),
           ],
@@ -100,3 +129,4 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
     );
   }
 }
+
