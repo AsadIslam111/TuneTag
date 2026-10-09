@@ -48,8 +48,10 @@ android/.gradle/
 android/build/
 android/app/build/
 
-# Local analysis & test files
-analyze_out.txt
-*.mp3
+# Keystore & Signing Secrets
+*.jks
+*.keystore
+**/android/key.properties
+key.properties
 
 

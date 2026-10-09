@@ -39,28 +39,47 @@ class Track {
     this.sizeMb = 0.0,
   });
 
+  String? _cachedDisplayTitle;
+  String? _cachedFormat;
+  List<String>? _cachedMissingFields;
+
+  void invalidateCache() {
+    _cachedDisplayTitle = null;
+    _cachedFormat = null;
+    _cachedMissingFields = null;
+  }
+
   String get displayTitle {
     if (title.isNotEmpty) return title;
+    if (_cachedDisplayTitle != null) return _cachedDisplayTitle!;
     final dotIndex = filename.lastIndexOf('.');
-    return dotIndex > 0 ? filename.substring(0, dotIndex) : filename;
+    _cachedDisplayTitle = dotIndex > 0 ? filename.substring(0, dotIndex) : filename;
+    return _cachedDisplayTitle!;
   }
+
   String get displayArtist => artist.isNotEmpty ? artist : 'Unknown Artist';
   String get displayAlbum => album.isNotEmpty ? album : 'Unknown Album';
+
   String get format {
+    if (_cachedFormat != null) return _cachedFormat!;
     final dotIndex = filename.lastIndexOf('.');
     if (dotIndex > 0 && dotIndex < filename.length - 1) {
-      return filename.substring(dotIndex + 1).toUpperCase();
+      _cachedFormat = filename.substring(dotIndex + 1).toUpperCase();
+    } else {
+      _cachedFormat = 'MP3';
     }
-    return 'MP3';
+    return _cachedFormat!;
   }
 
   List<String> get missingFields {
+    if (_cachedMissingFields != null) return _cachedMissingFields!;
     final list = <String>[];
     if (title.isEmpty) list.add('Title');
     if (artist.isEmpty) list.add('Artist');
     if (album.isEmpty) list.add('Album');
     if (year.isEmpty) list.add('Year');
     if (!hasCover && coverBytes == null && coverUrl == null) list.add('Cover');
+    _cachedMissingFields = list;
     return list;
   }
 

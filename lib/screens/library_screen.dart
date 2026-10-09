@@ -30,11 +30,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
+  int _totalTracks = 0;
+  int _uniqueAlbums = 0;
+  int _uniqueArtists = 0;
+  int _missingTagsCount = 0;
+
+  List<Track>? _cachedFilteredTracks;
+
+  void _invalidateFilteredTracks() {
+    _cachedFilteredTracks = null;
+  }
+
+  void _updateLibraryStats() {
+    _invalidateFilteredTracks();
+    _totalTracks = _tracks.length;
+    _uniqueAlbums = _tracks.map((t) => t.album).where((a) => a.isNotEmpty).toSet().length;
+    _uniqueArtists = _tracks.map((t) => t.artist).where((a) => a.isNotEmpty).toSet().length;
+    _missingTagsCount = _tracks.where((t) => !t.isOrganized).length;
+  }
+
   @override
   void initState() {
     super.initState();
     _tracks = List.from(widget.tracks);
     _currentFolder = widget.folderPath;
+    _updateLibraryStats();
   }
 
   @override
@@ -45,6 +65,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   List<Track> get _filteredTracks {
+    if (_cachedFilteredTracks != null) return _cachedFilteredTracks!;
+
     var list = List<Track>.from(_tracks);
 
     if (_searchQuery.isNotEmpty) {
@@ -73,22 +95,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
       return 0;
     });
 
+    _cachedFilteredTracks = list;
     return list;
   }
 
   Future<void> _changeFolder() async {
     final folder = await TaggerService.pickMusicFolder();
+    if (!mounted) return;
     if (folder != null) {
       setState(() {
         _isScanning = true;
         _currentFolder = folder;
       });
       final tracks = await TaggerService.scanMusicFolder(folder);
+      if (!mounted) return;
       setState(() {
         _tracks = tracks;
         _isScanning = false;
+        _updateLibraryStats();
       });
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Loaded ${tracks.length} tracks from $folder')),
       );
@@ -99,11 +124,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (_currentFolder == null) return;
     setState(() => _isScanning = true);
     final tracks = await TaggerService.scanMusicFolder(_currentFolder!);
+    if (!mounted) return;
     setState(() {
       _tracks = tracks;
       _isScanning = false;
+      _updateLibraryStats();
     });
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Rescanned ${_tracks.length} tracks')),
     );
@@ -500,10 +526,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredTracks;
-    final totalTracks = _tracks.length;
-    final uniqueAlbums = _tracks.map((t) => t.album).where((a) => a.isNotEmpty).toSet().length;
-    final uniqueArtists = _tracks.map((t) => t.artist).where((a) => a.isNotEmpty).toSet().length;
-    final missingTagsCount = _tracks.where((t) => !t.isOrganized).length;
+    final totalTracks = _totalTracks;
+    final uniqueAlbums = _uniqueAlbums;
+    final uniqueArtists = _uniqueArtists;
+    final missingTagsCount = _missingTagsCount;
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -540,6 +566,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 if (!_showSearchBar) {
                   _searchController.clear();
                   _searchQuery = '';
+                  _invalidateFilteredTracks();
                   _searchFocusNode.unfocus();
                 } else {
                   // Automatically request focus and pop up the keyboard
@@ -573,7 +600,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 autofocus: true,
-                onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                onChanged: (val) => setState(() {
+                  _searchQuery = val.trim();
+                  _invalidateFilteredTracks();
+                }),
                 decoration: InputDecoration(
                   hintText: 'Search title, artist, album...',
                   prefixIcon: const Icon(Icons.search, size: 20),
@@ -582,7 +612,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           icon: const Icon(Icons.clear, size: 18),
                           onPressed: () {
                             _searchController.clear();
-                            setState(() => _searchQuery = '');
+                            setState(() {
+                              _searchQuery = '';
+                              _invalidateFilteredTracks();
+                            });
                           },
                         )
                       : null,
@@ -744,7 +777,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               DropdownMenuItem(value: 'filename', child: Text('Filename')),
                             ],
                             onChanged: (val) {
-                              if (val != null) setState(() => _sortOrder = val);
+                              if (val != null) {
+                                setState(() {
+                                  _sortOrder = val;
+                                  _invalidateFilteredTracks();
+                                });
+                              }
                             },
                           ),
                         ),
@@ -791,6 +829,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             setState(() {
                               _filterMissing = val;
                               if (val) _filterOrganized = false;
+                              _invalidateFilteredTracks();
                             });
                           },
                         ),
@@ -808,6 +847,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             setState(() {
                               _filterOrganized = val;
                               if (val) _filterMissing = false;
+                              _invalidateFilteredTracks();
                             });
                           },
                         ),
@@ -934,6 +974,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    cacheExtent: 350,
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final track = filtered[index];
@@ -943,6 +984,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       if (track.coverBytes != null && track.coverBytes!.isNotEmpty) {
                         coverWidget = Image.memory(
                           track.coverBytes!,
+                          cacheWidth: 128,
+                          cacheHeight: 128,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => Icon(
                             Icons.music_note,
@@ -953,6 +996,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       } else if (track.coverUrl != null && track.coverUrl!.isNotEmpty) {
                         coverWidget = Image.network(
                           track.coverUrl!,
+                          cacheWidth: 128,
+                          cacheHeight: 128,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => Icon(
                             Icons.music_note,
@@ -964,10 +1009,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         coverWidget = Icon(Icons.music_note, color: Theme.of(context).colorScheme.primary, size: 24);
                       }
 
-                      final isOrganized = track.isOrganized;
-                      final missingCount = track.missingFields.length;
+                      final missingList = track.missingFields;
+                      final missingCount = missingList.length;
+                      final isOrganized = missingCount == 0;
 
-                      return Container(
+                      return RepaintBoundary(
+                        key: ValueKey(track.id),
+                        child: Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
                           color: isSelected
@@ -995,7 +1043,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   MaterialPageRoute(
                                     builder: (_) => SingleTagEditorScreen(track: track),
                                   ),
-                                ).then((_) => setState(() {}));
+                                ).then((_) {
+                                  if (mounted) {
+                                    setState(() => _updateLibraryStats());
+                                  }
+                                });
                               }
                             },
                             onLongPress: () {
@@ -1122,7 +1174,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                               MaterialPageRoute(
                                                 builder: (_) => SingleTagEditorScreen(track: track),
                                               ),
-                                            ).then((_) => setState(() {}));
+                                            ).then((_) {
+                                              if (mounted) {
+                                                setState(() => _updateLibraryStats());
+                                              }
+                                            });
                                           }
                                         },
                                         itemBuilder: (ctx) => [
@@ -1191,7 +1247,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
-                                              track.missingFields.join(', '),
+                                              missingList.join(', '),
                                               style: TextStyle(
                                                 color: Theme.of(context).colorScheme.error,
                                                 fontSize: 11,
@@ -1210,8 +1266,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             ),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    );
+                  },
                   ),
           ),
         ],

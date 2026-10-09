@@ -99,7 +99,7 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Image.asset(
-              'assets/images/loading_animation.gif',
+'assets/images/loading_animation.webp',
               width: 190,
               height: 190,
               fit: BoxFit.contain,

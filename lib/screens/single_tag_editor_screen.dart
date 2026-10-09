@@ -27,6 +27,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
   bool _lyricsExpanded = false;
   bool _isFetchingLyrics = false;
   String? _coverUrl;
+  bool _coverRemoved = false;
 
   @override
   void initState() {
@@ -40,6 +41,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
     _trackNoController = TextEditingController(text: t.trackNo);
     _lyricsController = TextEditingController(text: t.lyrics);
     _coverUrl = t.coverUrl;
+    _coverRemoved = false;
   }
 
   @override
@@ -73,11 +75,12 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
         final response = await http.get(Uri.parse(_coverUrl!));
         if (response.statusCode == 200) {
           widget.track.coverBytes = response.bodyBytes;
+          widget.track.hasCover = true;
         }
       } catch (e) {
         debugPrint('Failed to fetch cover art: $e');
       }
-    } else if (_coverUrl == null) {
+    } else if (_coverRemoved) {
       widget.track.coverUrl = null;
       widget.track.coverBytes = null;
       widget.track.hasCover = false;
@@ -361,9 +364,8 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
 
     setState(() => _isFetchingLyrics = true);
     final res = await LrclibService.fetchLyrics(artist, title);
-    setState(() => _isFetchingLyrics = false);
-
     if (!mounted) return;
+    setState(() => _isFetchingLyrics = false);
     if (res.found) {
       final lyrics = res.syncedLyrics.isNotEmpty ? res.syncedLyrics : res.plainLyrics;
       setState(() {
@@ -399,7 +401,10 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
             _yearController.text = item.year;
             _genreController.text = item.genre;
             if (item.trackNo.isNotEmpty) _trackNoController.text = item.trackNo;
-            if (item.artworkUrl.isNotEmpty) _coverUrl = item.artworkUrl;
+            if (item.artworkUrl.isNotEmpty) {
+              _coverUrl = item.artworkUrl;
+              _coverRemoved = false;
+            }
           });
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -439,6 +444,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                 _trackNoController.text = t.trackNo;
                 _lyricsController.text = t.lyrics;
                 _coverUrl = t.coverUrl;
+                _coverRemoved = false;
               });
             },
           ),
@@ -500,9 +506,11 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                     border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3)),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && _coverUrl == null
+                  child: widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && _coverUrl == null && !_coverRemoved
                       ? Image.memory(
                           widget.track.coverBytes!,
+                          cacheWidth: 400,
+                          cacheHeight: 400,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => Icon(
                             Icons.music_note,
@@ -510,9 +518,11 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                             size: 64,
                           ),
                         )
-                      : (_coverUrl != null && _coverUrl!.isNotEmpty
+                      : (_coverUrl != null && _coverUrl!.isNotEmpty && !_coverRemoved
                           ? Image.network(
                               _coverUrl!,
+                              cacheWidth: 400,
+                              cacheHeight: 400,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) => Icon(
                                 Icons.music_note,
@@ -541,7 +551,8 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                 onPressed: _openItunesSearchModal,
               ),
               const SizedBox(width: 8),
-              if (_coverUrl != null)
+              if ((_coverUrl != null && _coverUrl!.isNotEmpty && !_coverRemoved) ||
+                  (widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && !_coverRemoved))
                 OutlinedButton.icon(
                   icon: Icon(Icons.delete_outline, size: 16, color: Theme.of(context).colorScheme.error),
                   label: Text('Remove', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
@@ -549,7 +560,10 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     side: BorderSide(color: Theme.of(context).colorScheme.error.withValues(alpha: 0.3)),
                   ),
-                  onPressed: () => setState(() => _coverUrl = null),
+                  onPressed: () => setState(() {
+                    _coverUrl = null;
+                    _coverRemoved = true;
+                  }),
                 ),
             ],
           ),
@@ -855,6 +869,12 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
     if (widget.initialQuery.isNotEmpty) _search();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _search() async {
     final q = _searchController.text.trim();
     if (q.isEmpty) return;
@@ -949,6 +969,8 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
                                 borderRadius: BorderRadius.circular(8),
                                 child: Image.network(
                                   item.thumbnailUrl,
+                                  cacheWidth: 120,
+                                  cacheHeight: 120,
                                   width: 44,
                                   height: 44,
                                   fit: BoxFit.cover,

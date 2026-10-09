@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../models/track.dart';
 import '../services/tagger_service.dart';
 import 'library_screen.dart';
 
@@ -22,6 +21,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
     });
 
     final folder = await TaggerService.pickMusicFolder();
+    if (!mounted) return;
     if (folder == null) {
       setState(() {
         _isLoading = false;
@@ -41,12 +41,14 @@ class _PermissionScreenState extends State<PermissionScreen> {
 
     const defaultPath = '/storage/emulated/0/Music';
     await TaggerService.requestStoragePermission();
+    if (!mounted) return;
 
     if (Directory(defaultPath).existsSync()) {
       await _scanAndNavigate(defaultPath);
     } else {
       // If default path doesn't exist (e.g. on emulator/desktop), open picker
       final folder = await TaggerService.pickMusicFolder();
+      if (!mounted) return;
       if (folder != null) {
         await _scanAndNavigate(folder);
       } else {
@@ -75,17 +77,10 @@ class _PermissionScreenState extends State<PermissionScreen> {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
           title: Text('No Audio Files Found', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: Text(
-            'No supported audio tracks (.mp3, .flac, .opus, .ogg, .m4a, .wav) were found in:\n$folderPath\n\nYou can pick another folder or load demo tracks.',
+            'No supported audio tracks (.mp3, .flac, .opus, .ogg, .m4a, .wav) were found in:\n$folderPath\n\nPlease select another folder containing your music files.',
             style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _loadDemoTracks();
-              },
-              child: const Text('Load Demo Tracks'),
-            ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
@@ -111,83 +106,6 @@ class _PermissionScreenState extends State<PermissionScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => LibraryScreen(tracks: tracks, folderPath: folderPath),
-      ),
-    );
-  }
-
-  void _loadDemoTracks() {
-    final demoTracks = [
-      Track(
-        id: '1',
-        filePath: '/storage/emulated/0/Music/01 - Midnight City.mp3',
-        filename: '01 - Midnight City.mp3',
-        title: 'Midnight City',
-        artist: 'M83',
-        album: "Hurry Up, We're Dreaming",
-        year: '2011',
-        genre: 'Synthwave / Electronic',
-        trackNo: '1',
-        hasCover: true,
-        coverUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/74/c7/24/74c7247d-8153-fba4-7e9c-5e921d234676/00602527838527.rgb.jpg/600x600bb.jpg',
-        durationFormatted: '4:03',
-        bitrate: 320,
-        sizeMb: 9.4,
-        lyrics: "[00:00.00] Waiting in a car\n[00:03.00] Waiting for a ride in the dark\n[00:07.50] The night city grows\n[00:11.00] Look and see her eyes, they glow",
-      ),
-      Track(
-        id: '2',
-        filePath: '/storage/emulated/0/Music/02 - Starboy.mp3',
-        filename: '02 - Starboy.mp3',
-        title: 'Starboy',
-        artist: 'The Weeknd',
-        album: 'Starboy',
-        year: '2016',
-        genre: 'R&B / Pop',
-        trackNo: '2',
-        hasCover: true,
-        coverUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/4a/79/7c/4a797c23-289b-8be2-7f28-10e39a3f2b18/16UMGIM60699.rgb.jpg/600x600bb.jpg',
-        durationFormatted: '3:50',
-        bitrate: 320,
-        sizeMb: 8.8,
-        lyrics: "I'm tryna put you in the worst mood, ah\nP1 cleaner than your church shoes, ah",
-      ),
-      Track(
-        id: '3',
-        filePath: '/storage/emulated/0/Music/track_03_needs_tags.mp3',
-        filename: 'track_03_needs_tags.mp3',
-        title: '',
-        artist: '',
-        album: '',
-        year: '',
-        genre: '',
-        trackNo: '',
-        hasCover: false,
-        durationFormatted: '3:15',
-        bitrate: 192,
-        sizeMb: 4.5,
-      ),
-      Track(
-        id: '4',
-        filePath: '/storage/emulated/0/Music/04 - Blinding Lights.mp3',
-        filename: '04 - Blinding Lights.mp3',
-        title: 'Blinding Lights',
-        artist: 'The Weeknd',
-        album: 'After Hours',
-        year: '2020',
-        genre: 'Synthpop',
-        trackNo: '9',
-        hasCover: true,
-        coverUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/31/67/6f/31676f62-1d54-a636-6cf4-bf38435d8869/20UMGIM10185.rgb.jpg/600x600bb.jpg',
-        durationFormatted: '3:20',
-        bitrate: 320,
-        sizeMb: 7.8,
-      ),
-    ];
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LibraryScreen(tracks: demoTracks, folderPath: 'Demo Library'),
       ),
     );
   }
@@ -341,16 +259,6 @@ class _PermissionScreenState extends State<PermissionScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                   ),
                   onPressed: _handleDefaultFolder,
-                ),
-                const SizedBox(height: 6),
-
-                // Demo Tracks Button
-                TextButton(
-                  onPressed: _loadDemoTracks,
-                  child: Text(
-                    'Or explore with Demo Tracks',
-                    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12),
-                  ),
                 ),
               ],
             ],

@@ -135,16 +135,15 @@ class TaggerService {
     return supportedExtensions.contains(ext);
   }
 
-  /// Scans a directory for supported audio files and parses tags
+  /// Scans a directory for supported audio files and parses tags asynchronously without blocking UI thread
   static Future<List<Track>> scanMusicFolder(String folderPath) async {
     final dir = Directory(folderPath);
-    if (!dir.existsSync()) return [];
+    if (!await dir.exists()) return [];
 
     final List<Track> tracks = [];
 
     try {
-      final entities = dir.listSync(recursive: true, followLinks: false);
-      for (var entity in entities) {
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
         if (entity is File && isSupportedAudioFile(entity.path)) {
           try {
             final track = await parseAudioFile(entity);
@@ -348,9 +347,27 @@ class TaggerService {
       if (encoding == 3) {
         return utf8.decode(textBytes, allowMalformed: true).trim();
       } else if (encoding == 1 || encoding == 2) {
-        // UTF-16
-        final buffer = textBytes.buffer.asUint16List(textBytes.offsetInBytes, textBytes.lengthInBytes ~/ 2);
-        return String.fromCharCodes(buffer).replaceAll('\u0000', '').trim();
+        // UTF-16 with Byte Order Mark (BOM) or native endianness
+        final raw = Uint8List.fromList(textBytes);
+        final charCodes = <int>[];
+        bool isBigEndian = false;
+        int start = 0;
+        if (raw.length >= 2) {
+          if (raw[0] == 0xFE && raw[1] == 0xFF) {
+            isBigEndian = true;
+            start = 2;
+          } else if (raw[0] == 0xFF && raw[1] == 0xFE) {
+            isBigEndian = false;
+            start = 2;
+          }
+        }
+        for (int i = start; i + 1 < raw.length; i += 2) {
+          final code = isBigEndian
+              ? ((raw[i] << 8) | raw[i + 1])
+              : ((raw[i + 1] << 8) | raw[i]);
+          if (code != 0) charCodes.add(code);
+        }
+        return String.fromCharCodes(charCodes).trim();
       } else {
         return latin1.decode(textBytes, allowInvalid: true).trim();
       }
@@ -422,6 +439,7 @@ class TaggerService {
         .replaceAll('%track%', trackNo);
 
     result = result.replaceAll(RegExp(r'[\\/*?:"<>|]'), '').trim();
+    result = result.replaceAll(RegExp(r'[.\s]+$'), '');
     if (result.isEmpty) result = 'Untitled';
 
     // Preserve the original extension (e.g. .opus, .flac, .m4a, .mp3)

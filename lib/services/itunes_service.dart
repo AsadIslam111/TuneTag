@@ -47,8 +47,12 @@ class ItunesService {
   static String sanitizeQuery(String query) {
     var cleaned = query.replaceAll(RegExp(r'\(.*?\)'), '');
     cleaned = cleaned.replaceAll(RegExp(r'\[.*?\]'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\b(feat|ft)\.?\b', caseSensitive: false), '');
-    return cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
+    cleaned = cleaned.replaceAll(RegExp(r'\b(feat|ft)\.?\s*.*$', caseSensitive: false), '');
+    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (cleaned.isEmpty && query.trim().isNotEmpty) {
+      cleaned = query.replaceAll(RegExp(r'[\[\]()]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    }
+    return cleaned;
   }
 
   static Future<List<ItunesMetadata>> search(String query, {int limit = 25}) async {
