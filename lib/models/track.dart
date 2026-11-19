@@ -19,25 +19,34 @@ class Track {
   final int bitrate;
   final double sizeMb;
 
+  static String cleanString(String s) => s.replaceAll('\u0000', '').trim();
+
   Track({
     required this.id,
     required this.filePath,
     required this.filename,
-    this.title = '',
-    this.artist = '',
-    this.album = '',
-    this.year = '',
-    this.genre = '',
-    this.trackNo = '',
-    this.discNo = '',
-    this.lyrics = '',
+    String title = '',
+    String artist = '',
+    String album = '',
+    String year = '',
+    String genre = '',
+    String trackNo = '',
+    String discNo = '',
+    String lyrics = '',
     this.hasCover = false,
     this.coverBytes,
     this.coverUrl,
     this.durationFormatted = '0:00',
     this.bitrate = 320,
     this.sizeMb = 0.0,
-  });
+  })  : title = cleanString(title),
+        artist = cleanString(artist),
+        album = cleanString(album),
+        year = cleanString(year),
+        genre = cleanString(genre),
+        trackNo = cleanString(trackNo),
+        discNo = cleanString(discNo),
+        lyrics = cleanString(lyrics);
 
   String? _cachedDisplayTitle;
   String? _cachedFormat;

@@ -2,8 +2,11 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/track.dart';
+import '../models/online_metadata.dart';
 import '../services/itunes_service.dart';
+import '../services/jiosaavn_service.dart';
 import '../services/lrclib_service.dart';
+import '../services/simpmusic_service.dart';
 import '../services/tagger_service.dart';
 
 class SingleTagEditorScreen extends StatefulWidget {
@@ -26,6 +29,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
 
   bool _lyricsExpanded = false;
   bool _isFetchingLyrics = false;
+  String _selectedLyricsProvider = 'Auto';
   String? _coverUrl;
   bool _coverRemoved = false;
 
@@ -33,13 +37,13 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
   void initState() {
     super.initState();
     final t = widget.track;
-    _titleController = TextEditingController(text: t.title);
-    _artistController = TextEditingController(text: t.artist);
-    _albumController = TextEditingController(text: t.album);
-    _yearController = TextEditingController(text: t.year);
-    _genreController = TextEditingController(text: t.genre);
-    _trackNoController = TextEditingController(text: t.trackNo);
-    _lyricsController = TextEditingController(text: t.lyrics);
+    _titleController = TextEditingController(text: t.title.replaceAll('\u0000', '').trim());
+    _artistController = TextEditingController(text: t.artist.replaceAll('\u0000', '').trim());
+    _albumController = TextEditingController(text: t.album.replaceAll('\u0000', '').trim());
+    _yearController = TextEditingController(text: t.year.replaceAll('\u0000', '').trim());
+    _genreController = TextEditingController(text: t.genre.replaceAll('\u0000', '').trim());
+    _trackNoController = TextEditingController(text: t.trackNo.replaceAll('\u0000', '').trim());
+    _lyricsController = TextEditingController(text: t.lyrics.replaceAll('\u0000', '').trim());
     _coverUrl = t.coverUrl;
     _coverRemoved = false;
   }
@@ -61,13 +65,13 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
   Future<void> _saveTrack() async {
     setState(() => _isSaving = true);
 
-    widget.track.title = _titleController.text.trim();
-    widget.track.artist = _artistController.text.trim();
-    widget.track.album = _albumController.text.trim();
-    widget.track.year = _yearController.text.trim();
-    widget.track.genre = _genreController.text.trim();
-    widget.track.trackNo = _trackNoController.text.trim();
-    widget.track.lyrics = _lyricsController.text.trim();
+    widget.track.title = _titleController.text.replaceAll('\u0000', '').trim();
+    widget.track.artist = _artistController.text.replaceAll('\u0000', '').trim();
+    widget.track.album = _albumController.text.replaceAll('\u0000', '').trim();
+    widget.track.year = _yearController.text.replaceAll('\u0000', '').trim();
+    widget.track.genre = _genreController.text.replaceAll('\u0000', '').trim();
+    widget.track.trackNo = _trackNoController.text.replaceAll('\u0000', '').trim();
+    widget.track.lyrics = _lyricsController.text.replaceAll('\u0000', '').trim();
 
     if (_coverUrl != null && _coverUrl!.isNotEmpty) {
       widget.track.coverUrl = _coverUrl;
@@ -351,9 +355,9 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
     }
   }
 
-  Future<void> _fetchLyrics() async {
-    final artist = _artistController.text.trim();
-    final title = _titleController.text.trim();
+  Future<void> _fetchLyrics({String? customArtist, String? customTitle}) async {
+    final artist = (customArtist ?? _artistController.text).trim();
+    final title = (customTitle ?? _titleController.text).trim();
 
     if (artist.isEmpty && title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -363,27 +367,115 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
     }
 
     setState(() => _isFetchingLyrics = true);
-    final res = await LrclibService.fetchLyrics(artist, title);
+    String? foundLyrics;
+    String? source;
+
+    if (_selectedLyricsProvider == 'LRCLIB' || _selectedLyricsProvider == 'Auto') {
+      final res = await LrclibService.fetchLyrics(artist, title);
+      if (res.found) {
+        foundLyrics = res.syncedLyrics.isNotEmpty ? res.syncedLyrics : res.plainLyrics;
+        source = 'LRCLIB';
+      }
+    }
+
+    if (foundLyrics == null && (_selectedLyricsProvider == 'SimpMusic' || _selectedLyricsProvider == 'Auto')) {
+      final res = await SimpMusicService.fetchLyrics(artist, title);
+      if (res.found) {
+        foundLyrics = res.syncedLyrics.isNotEmpty ? res.syncedLyrics : res.plainLyrics;
+        source = 'SimpMusic';
+      }
+    }
     if (!mounted) return;
     setState(() => _isFetchingLyrics = false);
-    if (res.found) {
-      final lyrics = res.syncedLyrics.isNotEmpty ? res.syncedLyrics : res.plainLyrics;
+    if (foundLyrics != null && foundLyrics.isNotEmpty) {
+
       setState(() {
-        _lyricsController.text = lyrics;
+        _lyricsController.text = foundLyrics!;
         _lyricsExpanded = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lyrics fetched from LRCLIB!')),
+        SnackBar(content: Text('Lyrics fetched from $source!')),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No lyrics found on LRCLIB')),
+        SnackBar(content: Text('No lyrics found on ${_selectedLyricsProvider == 'Auto' ? 'LRCLIB or SimpMusic' : _selectedLyricsProvider}. Tap 🔍 to try a custom search.')),
       );
     }
   }
 
-  void _openItunesSearchModal() {
-    final query = ('${_titleController.text} ${_artistController.text}').trim();
+  void _openLyricsSearchDialog() {
+    final titleCtrl = TextEditingController(text: LrclibService.cleanString(_titleController.text));
+    final artistCtrl = TextEditingController(text: LrclibService.cleanString(_artistController.text));
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.search, size: 20),
+            SizedBox(width: 8),
+            Text('Search Lyrics', style: TextStyle(fontSize: 16)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enter the clean song title and artist:',
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Song Title',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: artistCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Artist Name',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.search, size: 16),
+            label: const Text('Search'),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _fetchLyrics(
+                customArtist: artistCtrl.text.trim(),
+                customTitle: titleCtrl.text.trim(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openAutoFillModal() {
+    String query = ('${_titleController.text} ${_artistController.text}').replaceAll('\u0000', '').trim();
+    if (query.isEmpty) {
+      query = widget.track.filePath
+          .split(RegExp(r'[/\\]'))
+          .last
+          .replaceAll(RegExp(r'\.mp3$', caseSensitive: false), '')
+          .replaceAll(RegExp(r'[_\-\.]+'), ' ')
+          .trim();
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -391,16 +483,16 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => _ItunesSearchBottomSheet(
+      builder: (ctx) => _MetadataSearchBottomSheet(
         initialQuery: query,
         onSelect: (item) {
           setState(() {
-            _titleController.text = item.title;
-            _artistController.text = item.artist;
-            _albumController.text = item.album;
-            _yearController.text = item.year;
-            _genreController.text = item.genre;
-            if (item.trackNo.isNotEmpty) _trackNoController.text = item.trackNo;
+            _titleController.text = item.title.replaceAll('\u0000', '').trim();
+            _artistController.text = item.artist.replaceAll('\u0000', '').trim();
+            _albumController.text = item.album.replaceAll('\u0000', '').trim();
+            _yearController.text = item.year.replaceAll('\u0000', '').trim();
+            _genreController.text = item.genre.replaceAll('\u0000', '').trim();
+            if (item.trackNo.isNotEmpty) _trackNoController.text = item.trackNo.replaceAll('\u0000', '').trim();
             if (item.artworkUrl.isNotEmpty) {
               _coverUrl = item.artworkUrl;
               _coverRemoved = false;
@@ -408,7 +500,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
           });
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Applied iTunes metadata & cover art!')),
+            SnackBar(content: Text('Applied tags & artwork from ${item.source}!')),
           );
         },
       ),
@@ -429,11 +521,12 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: const Text('Tag Editor'),
+        title: const Text('Edit Track'),
+        centerTitle: false,
         actions: [
           IconButton(
-            icon: const Icon(Icons.undo),
-            tooltip: 'Revert',
+            icon: const Icon(Icons.undo_rounded),
+            tooltip: 'Revert Changes',
             onPressed: () {
               setState(() {
                 _titleController.text = t.title;
@@ -449,17 +542,17 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
             },
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: ElevatedButton.icon(
+            padding: const EdgeInsets.only(right: 16, left: 4),
+            child: FilledButton.icon(
               icon: _isSaving 
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.check, size: 16),
-              label: Text(_isSaving ? 'Saving...' : 'Save'),
-              style: ElevatedButton.styleFrom(
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.check_rounded, size: 16),
+              label: Text(_isSaving ? 'Saving...' : 'Save', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               ),
               onPressed: _isSaving ? null : _saveTrack,
             ),
@@ -467,162 +560,253 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
           // Sub-header path ribbon
-          Text(
-            t.filePath,
-            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 12),
-
-          // Glowing Cover Art Card
-          Center(
-            child: Stack(
-              alignment: Alignment.center,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
               children: [
-                Container(
-                  width: 170,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
-                        blurRadius: 24,
-                        spreadRadius: 4,
-                      ),
-                    ],
+                Icon(Icons.audio_file_outlined, size: 14, color: Theme.of(context).colorScheme.outline),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    t.filePath,
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline, fontFamily: 'monospace'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                Container(
-                  width: 160,
-                  height: 160,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && _coverUrl == null && !_coverRemoved
-                      ? Image.memory(
-                          widget.track.coverBytes!,
-                          cacheWidth: 400,
-                          cacheHeight: 400,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Icon(
-                            Icons.music_note,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 64,
-                          ),
-                        )
-                      : (_coverUrl != null && _coverUrl!.isNotEmpty && !_coverRemoved
-                          ? Image.network(
-                              _coverUrl!,
-                              cacheWidth: 400,
-                              cacheHeight: 400,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Icon(
-                                Icons.music_note,
-                                color: Theme.of(context).colorScheme.primary,
-                                size: 64,
-                              ),
-                            )
-                          : Icon(Icons.music_note, color: Theme.of(context).colorScheme.primary, size: 64)),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-
-          // Cover Art Action Pills
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                icon: Icon(Icons.travel_explore, size: 16, color: Theme.of(context).colorScheme.secondary),
-                label: Text('Search iTunes', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface)),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
-                ),
-                onPressed: _openItunesSearchModal,
-              ),
-              const SizedBox(width: 8),
-              if ((_coverUrl != null && _coverUrl!.isNotEmpty && !_coverRemoved) ||
-                  (widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && !_coverRemoved))
-                OutlinedButton.icon(
-                  icon: Icon(Icons.delete_outline, size: 16, color: Theme.of(context).colorScheme.error),
-                  label: Text('Remove', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    side: BorderSide(color: Theme.of(context).colorScheme.error.withValues(alpha: 0.3)),
-                  ),
-                  onPressed: () => setState(() {
-                    _coverUrl = null;
-                    _coverRemoved = true;
-                  }),
-                ),
-            ],
-          ),
           const SizedBox(height: 16),
+
+          // Clean Album Cover Card (No Ambient Glow)
+          Center(
+            child: Hero(
+              tag: 'cover-${widget.track.filePath}',
+              child: Container(
+                width: 170,
+                height: 170,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                    width: 1.0,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && _coverUrl == null && !_coverRemoved
+                    ? Image.memory(
+                        widget.track.coverBytes!,
+                        cacheWidth: 400,
+                        cacheHeight: 400,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Icon(
+                          Icons.music_note_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 64,
+                        ),
+                      )
+                    : (_coverUrl != null && _coverUrl!.isNotEmpty && !_coverRemoved
+                        ? Image.network(
+                            _coverUrl!,
+                            cacheWidth: 400,
+                            cacheHeight: 400,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.music_note_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 64,
+                            ),
+                          )
+                        : Icon(Icons.music_note_rounded, color: Theme.of(context).colorScheme.primary, size: 64)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Cover Art Action (Remove if exists)
+          if ((_coverUrl != null && _coverUrl!.isNotEmpty && !_coverRemoved) ||
+              (widget.track.coverBytes != null && widget.track.coverBytes!.isNotEmpty && !_coverRemoved)) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: TextButton.icon(
+                icon: Icon(Icons.delete_outline_rounded, size: 16, color: Theme.of(context).colorScheme.error),
+                label: Text('Remove Cover Art', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.error)),
+                onPressed: () => setState(() {
+                  _coverUrl = null;
+                  _coverRemoved = true;
+                }),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
 
           // Auto-fill Banner
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2)),
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.primary, size: 20),
-                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 18),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Auto-Fill Metadata', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      Text('Query iTunes official database', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      const Text('Auto-Fill Metadata', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 2),
+                      Text('Search JioSaavn & iTunes for official tags & art', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ],
                   ),
                 ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   ),
-                  onPressed: _openItunesSearchModal,
-                  child: const Text('Auto-Fill', style: TextStyle(fontSize: 11)),
+                  onPressed: _openAutoFillModal,
+                  child: const Text('Auto-Fill', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
-          // Form Fields
-          _buildTextField('SONG TITLE', _titleController),
-          const SizedBox(height: 10),
-          _buildTextField('ARTIST NAME', _artistController),
-          const SizedBox(height: 10),
-          _buildTextField('ALBUM', _albumController),
-          const SizedBox(height: 10),
-
-          Row(
-            children: [
-              Expanded(child: _buildTextField('TRACK NO.', _trackNoController)),
-              const SizedBox(width: 10),
-              Expanded(child: _buildTextField('RELEASE YEAR', _yearController)),
-            ],
+          // Section 1: Track Information Grouped Card
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              'TRACK INFORMATION',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          _buildTextField('GENRE', _genreController),
-          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                _buildGroupedTextField(
+                  label: 'Title',
+                  hintText: 'Track Title',
+                  controller: _titleController,
+                  icon: Icons.title_rounded,
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 48,
+                  endIndent: 16,
+                  color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.15),
+                ),
+                _buildGroupedTextField(
+                  label: 'Artist',
+                  hintText: 'Track Artist',
+                  controller: _artistController,
+                  icon: Icons.person_outline_rounded,
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 48,
+                  endIndent: 16,
+                  color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.15),
+                ),
+                _buildGroupedTextField(
+                  label: 'Album',
+                  hintText: 'Album Name',
+                  controller: _albumController,
+                  icon: Icons.album_outlined,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Section 2: Metadata Details Grouped Card
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              'METADATA & DETAILS',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                _buildGroupedTextField(
+                  label: 'Track Number',
+                  hintText: 'e.g. 1',
+                  controller: _trackNoController,
+                  icon: Icons.format_list_numbered_rounded,
+                  keyboardType: TextInputType.number,
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 48,
+                  endIndent: 16,
+                  color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.15),
+                ),
+                _buildGroupedTextField(
+                  label: 'Release Year',
+                  hintText: 'e.g. 2026',
+                  controller: _yearController,
+                  icon: Icons.calendar_today_outlined,
+                  keyboardType: TextInputType.number,
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 48,
+                  endIndent: 16,
+                  color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.15),
+                ),
+                _buildGroupedTextField(
+                  label: 'Genre',
+                  hintText: 'e.g. Rock, Pop, Classical',
+                  controller: _genreController,
+                  icon: Icons.category_outlined,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
 
           // Embedded Lyrics Accordion
           Container(
@@ -664,12 +848,78 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Sync with LRCLIB database:', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                            ElevatedButton.icon(
+                            PopupMenuButton<String>(
+                              initialValue: _selectedLyricsProvider,
+                              tooltip: 'Select lyrics provider',
+                              onSelected: (val) => setState(() => _selectedLyricsProvider = val),
+                              itemBuilder: (ctx) => [
+                                const PopupMenuItem(
+                                  value: 'Auto',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.auto_awesome, size: 16),
+                                      SizedBox(width: 8),
+                                      Text('Auto (LRCLIB + SimpMusic)', style: TextStyle(fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'SimpMusic',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.music_note, size: 16),
+                                      SizedBox(width: 8),
+                                      Text('SimpMusic API', style: TextStyle(fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'LRCLIB',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.lyrics, size: 16),
+                                      SizedBox(width: 8),
+                                      Text('LRCLIB Database', style: TextStyle(fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _selectedLyricsProvider == 'Auto' ? 'Provider: Auto' : 'Provider: $_selectedLyricsProvider',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                                  Icon(Icons.arrow_drop_down, size: 16, color: Theme.of(context).colorScheme.primary),
+                                ],
+                              ),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.search, size: 16),
+                                  tooltip: 'Search Lyrics Manually',
+                                  style: IconButton.styleFrom(
+                                    padding: const EdgeInsets.all(6),
+                                    minimumSize: const Size(28, 28),
+                                  ),
+                                  onPressed: _isFetchingLyrics ? null : _openLyricsSearchDialog,
+                                ),
+                                const SizedBox(width: 4),
+                                ElevatedButton.icon(
                               icon: _isFetchingLyrics
                                   ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
                                   : const Icon(Icons.sync, size: 14),
-                              label: const Text('Fetch LRCLIB', style: TextStyle(fontSize: 11)),
+                                  label: Text(
+                                    _selectedLyricsProvider == 'Auto' ? 'Fetch Lyrics' : 'Fetch $_selectedLyricsProvider',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
                                 foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
@@ -677,6 +927,8 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               ),
                               onPressed: _isFetchingLyrics ? null : _fetchLyrics,
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -830,37 +1082,88 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller) {
-    return TextField(
-      controller: controller,
-      style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: IconButton(
-          icon: Icon(Icons.cancel, size: 16, color: Theme.of(context).colorScheme.outline),
-          onPressed: () => controller.clear(),
-        ),
+  Widget _buildGroupedTextField({
+    required String label,
+    required String hintText,
+    required TextEditingController controller,
+    required IconData icon,
+    TextInputType? keyboardType,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 20,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              keyboardType: keyboardType,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              decoration: InputDecoration(
+                labelText: label,
+                hintText: hintText,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                labelStyle: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ),
+          ),
+          if (controller.text.isNotEmpty)
+            IconButton(
+              icon: Icon(
+                Icons.cancel_rounded,
+                size: 16,
+                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.6),
+              ),
+              onPressed: () {
+                setState(() => controller.clear());
+              },
+            ),
+        ],
       ),
     );
   }
 }
 
-// iTunes Search Bottom Sheet
-class _ItunesSearchBottomSheet extends StatefulWidget {
+// Unified Online Metadata Search Bottom Sheet
+class _MetadataSearchBottomSheet extends StatefulWidget {
   final String initialQuery;
-  final ValueChanged<ItunesMetadata> onSelect;
+  final ValueChanged<OnlineMetadata> onSelect;
 
-  const _ItunesSearchBottomSheet({required this.initialQuery, required this.onSelect});
+  const _MetadataSearchBottomSheet({required this.initialQuery, required this.onSelect});
 
   @override
-  State<_ItunesSearchBottomSheet> createState() => _ItunesSearchBottomSheetState();
+  State<_MetadataSearchBottomSheet> createState() => _MetadataSearchBottomSheetState();
 }
 
-class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
+class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> {
   late TextEditingController _searchController;
-  List<ItunesMetadata> _results = [];
+  List<OnlineMetadata> _results = [];
   bool _isLoading = false;
   int _displayLimit = 10;
+  String _selectedSource = 'Auto'; // 'Auto', 'JioSaavn', 'iTunes'
+  String? _fallbackNotice;
 
   @override
   void initState() {
@@ -881,17 +1184,49 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
 
     setState(() {
       _isLoading = true;
+      _fallbackNotice = null;
       _displayLimit = 10;
     });
-    final res = await ItunesService.search(q);
-    setState(() {
-      _results = res;
-      _isLoading = false;
-    });
+
+    List<OnlineMetadata> results = [];
+    String? notice;
+
+    try {
+      if (_selectedSource == 'JioSaavn') {
+        final jioRes = await JioSaavnService.search(q);
+        results = jioRes.map((m) => OnlineMetadata.fromJioSaavn(m)).toList();
+      } else if (_selectedSource == 'iTunes') {
+        final itunesRes = await ItunesService.search(q);
+        results = itunesRes.map((m) => OnlineMetadata.fromItunes(m)).toList();
+      } else {
+        // Auto mode: Default to JioSaavn, fallback to iTunes if no results
+        final jioRes = await JioSaavnService.search(q);
+        if (jioRes.isNotEmpty) {
+          results = jioRes.map((m) => OnlineMetadata.fromJioSaavn(m)).toList();
+        } else {
+          final itunesRes = await ItunesService.search(q);
+          if (itunesRes.isNotEmpty) {
+            notice = 'No JioSaavn matches. Showing iTunes results.';
+            results = itunesRes.map((m) => OnlineMetadata.fromItunes(m)).toList();
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _results = results;
+        _fallbackNotice = notice;
+        _isLoading = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -900,17 +1235,33 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
         top: 16,
       ),
       child: SizedBox(
-        height: 480,
+        height: 520,
         child: Column(
           children: [
+            // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Search iTunes Metadata', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.auto_awesome_rounded, size: 18, color: theme.colorScheme.onPrimaryContainer),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text('Auto-Fill Metadata', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ],
+                ),
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+
+            // Search Bar
             Row(
               children: [
                 Expanded(
@@ -919,6 +1270,14 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
                     decoration: InputDecoration(
                       hintText: 'Search title and/or artist...',
                       prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 16),
+                              onPressed: () {
+                                setState(() => _searchController.clear());
+                              },
+                            )
+                          : null,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     ),
@@ -926,10 +1285,10 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: theme.colorScheme.onPrimary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
                   onPressed: _search,
@@ -937,12 +1296,75 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+
+            // Source Selector Chips
+            Row(
+              children: [
+                Text(
+                  'Source: ',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _buildSourceChip('Auto', Icons.auto_mode_rounded),
+                const SizedBox(width: 6),
+                _buildSourceChip('JioSaavn', Icons.music_note_rounded),
+                const SizedBox(width: 6),
+                _buildSourceChip('iTunes', Icons.album_outlined),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Fallback Notice (if any)
+            if (_fallbackNotice != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded, size: 14, color: theme.colorScheme.onTertiaryContainer),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _fallbackNotice!,
+                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onTertiaryContainer, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // Results List
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _results.isEmpty
-                      ? Center(child: Text('No results. Enter query above.', style: TextStyle(color: Theme.of(context).colorScheme.outline)))
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.search_off_rounded, size: 44, color: theme.colorScheme.outline.withValues(alpha: 0.6)),
+                              const SizedBox(height: 8),
+                              Text(
+                                'No results found',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Try switching provider chips or adjusting the query',
+                                style: TextStyle(fontSize: 12, color: theme.colorScheme.outline),
+                              ),
+                            ],
+                          ),
+                        )
                       : ListView.builder(
                           itemCount: _results.length > _displayLimit ? _displayLimit + 1 : _results.length,
                           itemBuilder: (ctx, idx) {
@@ -964,34 +1386,91 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
                             }
 
                             final item = _results[idx];
+                            final isJio = item.source == 'JioSaavn';
+
                             return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                               leading: ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: Image.network(
                                   item.thumbnailUrl,
                                   cacheWidth: 120,
                                   cacheHeight: 120,
-                                  width: 44,
-                                  height: 44,
+                                  width: 46,
+                                  height: 46,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => Icon(
-                                    Icons.image_not_supported,
-                                    size: 20,
-                                    color: Theme.of(context).colorScheme.outline,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    width: 46,
+                                    height: 46,
+                                    color: theme.colorScheme.surfaceContainerHighest,
+                                    child: Icon(
+                                      Icons.music_note_rounded,
+                                      size: 22,
+                                      color: theme.colorScheme.primary,
+                                    ),
                                   ),
                                 ),
                               ),
-                              title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                              subtitle: Text('${item.artist} • ${item.album} (${item.year})', style: const TextStyle(fontSize: 11)),
-                              trailing: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                                  foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              title: Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${item.artist}${item.album.isNotEmpty ? " • ${item.album}" : ""}${item.year.isNotEmpty ? " (${item.year})" : ""}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: isJio
+                                              ? (isDark ? Colors.teal.shade900 : Colors.teal.shade50)
+                                              : (isDark ? Colors.blue.shade900 : Colors.blue.shade50),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          item.source,
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                            color: isJio ? Colors.teal : Colors.blue,
+                                          ),
+                                        ),
+                                      ),
+                                      if (item.genre.isNotEmpty) ...[
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            item.genre,
+                                            style: TextStyle(fontSize: 10, color: theme.colorScheme.outline),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              trailing: FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: theme.colorScheme.primaryContainer,
+                                  foregroundColor: theme.colorScheme.onPrimaryContainer,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                                  visualDensity: VisualDensity.compact,
                                 ),
                                 onPressed: () => widget.onSelect(item),
-                                child: const Text('Apply', style: TextStyle(fontSize: 11)),
+                                child: const Text('Apply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                             );
                           },
@@ -1000,6 +1479,37 @@ class _ItunesSearchBottomSheetState extends State<_ItunesSearchBottomSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSourceChip(String source, IconData icon) {
+    final isSelected = _selectedSource == source;
+    final theme = Theme.of(context);
+
+    return ChoiceChip(
+      avatar: Icon(
+        icon,
+        size: 13,
+        color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+      ),
+      label: Text(source, style: const TextStyle(fontSize: 11)),
+      selected: isSelected,
+      selectedColor: theme.colorScheme.primary,
+      labelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+      ),
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      onSelected: (selected) {
+        if (selected && _selectedSource != source) {
+          setState(() {
+            _selectedSource = source;
+          });
+          _search();
+        }
+      },
     );
   }
 }

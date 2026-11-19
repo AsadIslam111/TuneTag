@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "on-primary-container": "#1f0889", "on-primary-fixed-variant": "#3e34a6", "on-error": "#690005", "secondary": "#c7c1ee", "on-background": "#e4e1e8", "on-surface-variant": "#C7C5D0", "on-tertiary": "#4a2800", "on-primary": "#26168f", "surface-container": "#201F28", "outline": "#918f9e", "on-secondary": "#302c4f", "on-secondary-fixed": "#1b1739", "on-error-container": "#ffdad6", "on-primary-fixed": "#120068", "surface-variant": "#35343a", "surface-container-low": "#1B1B22", "primary-container": "#483FB0", "surface-bright": "#39393e", "secondary-fixed": "#e4dfff", "tertiary-container": "#be854b", "surface-container-high": "#2a292f", "surface-container-lowest": "#0e0e13", "background": "#131318", "on-secondary-fixed-variant": "#464267", "on-tertiary-container": "#412200", "primary-fixed": "#e3dfff", "tertiary-fixed": "#ffdcbf", "surface-container-highest": "#353440", "on-tertiary-fixed-variant": "#683c07", "surface-tint": "#c4c0ff", "surface": "#131318", "surface-dim": "#131318", "on-secondary-container": "#b6b0db", "error-container": "#93000A", "secondary-fixed-dim": "#c7c1ee", "on-surface": "#E4E1EC", "primary": "#c4c0ff", "error": "#FFB4AB", "primary-fixed-dim": "#c4c0ff", "inverse-primary": "#564ebf", "outline-variant": "#464552", "inverse-on-surface": "#303035", "on-tertiary-fixed": "#2d1600", "secondary-container": "#464267", "inverse-surface": "#e4e1e8", "tertiary": "#fab97b", "tertiary-fixed-dim": "#fab97b" }, borderRadius: { "DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px" }, spacing: { "space-xs": "0.25rem", "space-sm": "0.5rem", "gutter": "1rem", "gutter-tablet": "1.5rem", "margin-desktop": "3rem", "space-lg": "1.5rem", "margin": "1rem", "space-md": "1rem", "space-xl": "2rem", "margin-tablet": "2rem" }, fontFamily: { "body-md": ["Roboto Flex"], "label-lg": ["Roboto Flex"], "body-sm": ["Roboto Flex"], "headline-md": ["Roboto Flex"], "title-lg": ["Roboto Flex"], "label-sm": ["Roboto Flex"], "title-md": ["Roboto Flex"], "body-lg": ["Roboto Flex"], "headline-lg-mobile": ["Roboto Flex"], "label-md": ["Roboto Flex"], "headline-lg": ["Roboto Flex"] }, fontSize: { "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.02em", "fontWeight": "400" }], "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "400" }], "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "500" }], "title-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500" }], "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "0.01em", "fontWeight": "500" }], "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0.01em", "fontWeight": "400" }], "headline-lg-mobile": ["26px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "500" }], "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }] } } } }</script></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><button class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container-highest transition-colors active:scale-95" onclick="history.back()"><span class="material-symbols-outlined">arrow_back</span></button><img alt="MP3 Tagger App Icon" class="h-8 w-auto object-contain flex-shrink-0" src="https://lh3.googleusercontent.com/aida/AEtjO1WlWfVy-Il5EJwrxfqdBxIptcMLQohAY7DIjgxU8edsNE9Yi-1ttW72gM8j5cF_FxHHD8EYw5dPWRo3ctFBj2L7k12zTCWiY3bz1l6BVqk9AWk1fkznb9_7STFO9KKOT0HTaxIy3TM-KvCvuy5COrx--W56Njya70starGtJqZ8P6OuVIaeKLyy2N5sIpK9CyYikhzEchRJ8JBFgc8wom8BeCLFMZ6jTXAa0oDHlP2cdSjTmPGAk1_xvg"/><span class="font-title-lg text-title-lg text-on-surface truncate">Tag Editor</span></div><div class="flex items-center gap-space-xs"><button class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container-highest transition-colors active:scale-95"><span class="material-symbols-outlined">more_vert</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center ml-space-xs"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 bg-surface"><div class="flex flex-col w-full">
+<!-- Interactive Toast Notification -->
+<div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none opacity-0 translate-y-[-8px] px-space-md py-space-sm bg-primary text-on-primary rounded-full shadow-xl flex items-center gap-space-xs font-label-md text-label-md" id="saveToast">
+<span class="material-symbols-outlined text-[18px]">check_circle</span>
+<span id="toastMessage">Tags saved successfully</span>
+</div>
+<!-- Sub-Header Status Ribbon -->
+<div class="px-margin pt-space-sm pb-space-xs flex items-center justify-between">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="material-symbols-outlined text-primary text-[18px] animate-pulse">music_note</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">storage/emulated/0/Music/M83/Midnight City.mp3</span>
+</div>
+<div class="flex items-center gap-space-xs flex-shrink-0">
+<button class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors active:scale-90" id="undoBtn" title="Revert changes">
+<span class="material-symbols-outlined text-[20px]">undo</span>
+</button>
+<button class="flex items-center gap-1 pl-space-sm pr-space-md py-1 rounded-full bg-primary-container text-on-primary-container font-label-md text-label-md hover:bg-primary hover:text-on-primary transition-all active:scale-95 shadow-sm" id="quickSaveBtn">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">check</span>
+        Save
+      </button>
+</div>
+</div>
+<!-- Scrollable Form Container with thumb padding at bottom -->
+<div class="flex flex-col px-margin pb-32 gap-space-lg">
+<!-- Cover Art Header & Actions -->
+<div class="flex flex-col items-center pt-space-xs">
+<!-- Glow & Elevated Artwork Card -->
+<div class="relative group">
+<div class="absolute -inset-2 bg-gradient-to-tr from-primary/30 via-secondary-container/40 to-tertiary/20 rounded-3xl blur-xl opacity-60"></div>
+<div class="relative w-44 h-44 rounded-3xl overflow-hidden shadow-2xl bg-surface-container-low flex items-center justify-center cursor-pointer select-none" id="coverArtCard">
+<img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" data-alt="Album cover artwork for Midnight City by M83, Hurry Up Were Dreaming, featuring a dreamy mystical child against a cosmic neon-lit night sky with deep indigo, vibrant magenta, and starry retro synthwave lighting effects." id="coverArtImg" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCn9Hkdap35sG7lUR8rBq1LB4Z3juATNNGPMjxZ4ao9kv3-BoMu1tiGR809An_aAelcdLw0CDsPo6uJHX-JyJ53Nrz2mUXuRK3ge7yVqDLFNO69uco-sMs-Imw6_jQfoKKOWH9lxFDwGtzOPs5DNw1ast2-yHQP4Zsb0Ha670tRSmmJP3VhwIU8EizOckVPaKYoJmZx_IGygJIU9-OYCqTvwFza7pmoX2uYrbThXDc98P6CTTDQ8NR1"/>
+<!-- Ambient Overlay scrim for edit badge -->
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/80 via-transparent to-transparent flex items-end justify-center pb-space-sm">
+<span class="flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-highest/90 text-on-surface text-label-sm font-label-sm backdrop-blur-md shadow-sm">
+<span class="material-symbols-outlined text-[14px]">photo_camera</span>
+              Change Cover
+            </span>
+</div>
+</div>
+</div>
+<!-- Action Pill Buttons Row -->
+<div class="flex items-center justify-center gap-space-xs mt-space-md flex-wrap">
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors active:scale-95" id="pickGalleryBtn">
+<span class="material-symbols-outlined text-primary text-[18px]">photo_library</span>
+<span>Gallery</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors active:scale-95" id="searchItunesCoverBtn">
+<span class="material-symbols-outlined text-secondary text-[18px]">travel_explore</span>
+<span>Search iTunes</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-outline hover:text-error transition-colors active:scale-95" id="removeCoverBtn">
+<span class="material-symbols-outlined text-[18px]">delete_outline</span>
+<span class="font-label-md text-label-md">Remove</span>
+</button>
+</div>
+</div>
+<!-- Metadata Form Fields (Material 3 Filled Style) -->
+<div class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-primary tracking-wide uppercase">Track Metadata</span>
+<span class="font-label-sm text-label-sm text-outline">ID3v2.4 UTF-8</span>
+</div>
+<!-- Title Input -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:ring-0 focus-within:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between">
+<label class="font-label-sm text-label-sm text-primary tracking-wide" for="inputTitle">Title</label>
+<span class="material-symbols-outlined text-outline text-[18px]">title</span>
+</div>
+<div class="flex items-center justify-between gap-space-xs mt-0.5">
+<input class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none placeholder:text-outline" id="inputTitle" type="text" value="Midnight City"/>
+<button class="text-outline hover:text-on-surface p-1 rounded-full active:scale-90 transition-colors" onclick="document.getElementById('inputTitle').value=''; document.getElementById('inputTitle').focus();" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Artist Input -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between">
+<label class="font-label-sm text-label-sm text-primary tracking-wide" for="inputArtist">Artist</label>
+<span class="material-symbols-outlined text-outline text-[18px]">person</span>
+</div>
+<div class="flex items-center justify-between gap-space-xs mt-0.5">
+<input class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none placeholder:text-outline" id="inputArtist" type="text" value="M83"/>
+<button class="text-outline hover:text-on-surface p-1 rounded-full active:scale-90 transition-colors" onclick="document.getElementById('inputArtist').value=''; document.getElementById('inputArtist').focus();" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Album Input -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between">
+<label class="font-label-sm text-label-sm text-primary tracking-wide" for="inputAlbum">Album</label>
+<span class="material-symbols-outlined text-outline text-[18px]">album</span>
+</div>
+<div class="flex items-center justify-between gap-space-xs mt-0.5">
+<input class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none placeholder:text-outline" id="inputAlbum" type="text" value="Hurry Up, We're Dreaming"/>
+<button class="text-outline hover:text-on-surface p-1 rounded-full active:scale-90 transition-colors" onclick="document.getElementById('inputAlbum').value=''; document.getElementById('inputAlbum').focus();" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Dual Column: Track Number & Disc Number -->
+<div class="grid grid-cols-2 gap-space-md">
+<!-- Track Number -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:bg-surface-container-high transition-colors">
+<label class="font-label-sm text-label-sm text-primary" for="inputTrack">Track No.</label>
+<div class="flex items-center justify-between mt-0.5">
+<input class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none" id="inputTrack" type="text" value="01 / 22"/>
+<span class="material-symbols-outlined text-outline text-[18px]">tag</span>
+</div>
+</div>
+<!-- Disc Number -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:bg-surface-container-high transition-colors">
+<label class="font-label-sm text-label-sm text-primary" for="inputDisc">Disc</label>
+<div class="flex items-center justify-between mt-0.5">
+<input class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none" id="inputDisc" type="text" value="1"/>
+<span class="material-symbols-outlined text-outline text-[18px]">disc_full</span>
+</div>
+</div>
+</div>
+<!-- Dual Column: Release Year & Genre -->
+<div class="grid grid-cols-2 gap-space-md">
+<!-- Release Year -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:bg-surface-container-high transition-colors">
+<label class="font-label-sm text-label-sm text-primary" for="inputYear">Release Year</label>
+<div class="flex items-center justify-between mt-0.5">
+<input class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none" id="inputYear" type="number" value="2011"/>
+<span class="material-symbols-outlined text-outline text-[18px]">calendar_today</span>
+</div>
+</div>
+<!-- Genre Custom Selector -->
+<div class="relative w-full rounded-2xl bg-surface-container-highest px-space-md pt-2 pb-2.5 flex flex-col focus-within:bg-surface-container-high transition-colors">
+<label class="font-label-sm text-label-sm text-primary" for="inputGenre">Genre</label>
+<div class="flex items-center justify-between mt-0.5">
+<select class="w-full bg-transparent text-on-surface font-body-lg text-body-lg outline-none appearance-none cursor-pointer" id="inputGenre">
+<option class="bg-surface-container-high text-on-surface" value="Synthwave / Electronic">Synthwave / Electronic</option>
+<option class="bg-surface-container-high text-on-surface" value="Indie Rock">Indie Rock</option>
+<option class="bg-surface-container-high text-on-surface" value="Dream Pop">Dream Pop</option>
+<option class="bg-surface-container-high text-on-surface" value="Ambient">Ambient</option>
+<option class="bg-surface-container-high text-on-surface" value="Shoegaze">Shoegaze</option>
+</select>
+<span class="material-symbols-outlined text-outline text-[18px] pointer-events-none">expand_more</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Lyrics Section (Material 3 Accordion) -->
+<div class="w-full rounded-2xl bg-surface-container-low transition-all duration-300 overflow-hidden" id="lyricsAccordion">
+<!-- Accordion Header -->
+<button class="w-full px-space-md py-space-md flex items-center justify-between hover:bg-surface-container transition-colors select-none text-left" id="toggleLyricsBtn">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">lyrics</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-on-surface">Embedded Lyrics</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1">
+<span class="inline-block w-2 h-2 rounded-full bg-tertiary"></span>
+              Synced Lyrics available (LRC)
+            </span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="px-2 py-0.5 rounded-md bg-surface-container-highest text-secondary font-label-sm text-label-sm">Synced</span>
+<span class="material-symbols-outlined text-outline transition-transform duration-300" id="lyricsChevron">expand_more</span>
+</div>
+</button>
+<!-- Accordion Content Body -->
+<div class="hidden px-space-md pb-space-md flex flex-col gap-space-sm pt-space-xs" id="lyricsContent">
+<div class="flex items-center justify-between">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary-container text-on-secondary-container hover:bg-secondary hover:text-on-secondary font-label-md text-label-md transition-colors active:scale-95 shadow-sm" id="fetchLyricsBtn">
+<span class="material-symbols-outlined text-[16px]">sync</span>
+<span>Fetch Lyrics (LRCLIB)</span>
+</button>
+<button class="font-label-sm text-label-sm text-outline hover:text-error transition-colors px-2 py-1" id="clearLyricsBtn">
+            Clear
+          </button>
+</div>
+<!-- Scrollable Lyric Preview Box -->
+<div class="relative w-full rounded-xl bg-surface-container-highest p-space-md max-h-48 overflow-y-auto">
+<div class="font-body-md text-body-md text-on-surface-variant leading-relaxed whitespace-pre-line font-mono select-text" id="lyricsTextBox">
+[00:15.20] Waiting in a car
+[00:18.90] Waiting for a ride in the dark
+[00:23.40] The night city grows
+[00:27.10] Look and see her eyes, they keep glowing
+[00:31.50] Waiting in a car
+[00:35.30] Waiting for a ride in the dark
+[00:39.60] The night city grows
+[00:43.40] Look and see her eyes, they keep glowing
+[00:49.00] Waiting in a car...
+[01:05.12] The city is my church
+[01:09.18] It wraps in the blinding twilight
+          </div>
+</div>
+<span class="font-label-sm text-label-sm text-outline text-right">Provider: LRCLIB · ID: 4182902</span>
+</div>
+</div>
+<!-- Quick Tag Assistance Hint Box -->
+<div class="w-full rounded-2xl bg-surface-container-low p-space-md flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-tertiary text-[20px] flex-shrink-0 mt-0.5">auto_awesome</span>
+<div class="flex flex-col gap-0.5 min-w-0">
+<span class="font-title-md text-title-md text-on-surface">Auto-Match Ready</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          iTunes metadata engine found an exact match for <strong class="text-on-surface">M83 - Midnight City</strong> with 3000x3000px artwork and verified track listing.
+        </p>
+</div>
+</div>
+</div>
+<!-- Bottom Floating Action Dock -->
+<div class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-high/90 backdrop-blur-2xl shadow-[0_-8px_32px_rgba(0,0,0,0.5)] px-margin py-space-sm pb-safe flex flex-col gap-space-xs">
+<!-- Utility Quick Actions Row -->
+<div class="flex items-center gap-space-sm">
+<button class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-secondary-container text-on-secondary-container hover:bg-secondary hover:text-on-secondary font-label-md text-label-md transition-all active:scale-95 min-w-0" id="autoFillBtn">
+<span class="material-symbols-outlined text-[18px] flex-shrink-0">auto_fix_high</span>
+<span class="truncate">Auto-Fill (iTunes)</span>
+</button>
+<button class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-surface-container-highest text-on-surface hover:bg-surface-bright font-label-md text-label-md transition-all active:scale-95 min-w-0" id="renameFileBtn">
+<span class="material-symbols-outlined text-[18px] flex-shrink-0">drive_file_rename_outline</span>
+<span class="truncate">Rename File</span>
+</button>
+</div>
+<!-- Main Primary Action -->
+<button class="w-full h-12 flex items-center justify-center gap-2 rounded-full bg-primary text-on-primary font-label-lg text-label-lg shadow-lg hover:brightness-110 active:scale-98 transition-all" id="primarySaveBtn">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">save</span>
+<span>Save Tags</span>
+</button>
+</div>
+</div>
+<script>
+  (function() {
+    const toast = document.getElementById('saveToast');
+    const toastMsg = document.getElementById('toastMessage');
+    let toastTimeout;
+
+    function showToast(message) {
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastMsg.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-[-8px]');
+      }, 2400);
+    }
+
+    // Toggle Lyrics Accordion
+    const toggleLyricsBtn = document.getElementById('toggleLyricsBtn');
+    const lyricsContent = document.getElementById('lyricsContent');
+    const lyricsChevron = document.getElementById('lyricsChevron');
+
+    toggleLyricsBtn.addEventListener('click', () => {
+      const isHidden = lyricsContent.classList.contains('hidden');
+      if (isHidden) {
+        lyricsContent.classList.remove('hidden');
+        lyricsChevron.style.transform = 'rotate(180deg)';
+      } else {
+        lyricsContent.classList.add('hidden');
+        lyricsChevron.style.transform = 'rotate(0deg)';
+      }
+    });
+
+    // Auto-Fill iTunes Simulated Action
+    const autoFillBtn = document.getElementById('autoFillBtn');
+    autoFillBtn.addEventListener('click', () => {
+      document.getElementById('inputTitle').value = 'Midnight City';
+      document.getElementById('inputArtist').value = 'M83';
+      document.getElementById('inputAlbum').value = "Hurry Up, We're Dreaming (Deluxe)";
+      document.getElementById('inputTrack').value = '01 / 22';
+      document.getElementById('inputDisc').value = '1';
+      document.getElementById('inputYear').value = '2011';
+      document.getElementById('inputGenre').value = 'Synthwave / Electronic';
+      showToast('Metadata auto-matched via iTunes API');
+    });
+
+    // Rename File Action
+    const renameFileBtn = document.getElementById('renameFileBtn');
+    renameFileBtn.addEventListener('click', () => {
+      const artist = document.getElementById('inputArtist').value.trim() || 'Unknown';
+      const title = document.getElementById('inputTitle').value.trim() || 'Track';
+      const newName = `${artist} - ${title}.mp3`;
+      showToast(`Renamed file to: "${newName}"`);
+    });
+
+    // Fetch Lyrics Action
+    const fetchLyricsBtn = document.getElementById('fetchLyricsBtn');
+    fetchLyricsBtn.addEventListener('click', () => {
+      fetchLyricsBtn.innerHTML = '<span class="material-symbols-outlined text-[16px] animate-spin">refresh</span><span>Fetching...</span>';
+      setTimeout(() => {
+        fetchLyricsBtn.innerHTML = '<span class="material-symbols-outlined text-[16px]">sync</span><span>Fetch Lyrics (LRCLIB)</span>';
+        showToast('Synced LRC lyrics retrieved');
+      }, 700);
+    });
+
+    // Clear Lyrics Action
+    const clearLyricsBtn = document.getElementById('clearLyricsBtn');
+    clearLyricsBtn.addEventListener('click', () => {
+      document.getElementById('lyricsTextBox').textContent = '(No lyrics attached to this track)';
+      showToast('Lyrics cleared');
+    });
+
+    // Cover Art Change Buttons
+    document.getElementById('pickGalleryBtn').addEventListener('click', () => {
+      showToast('Opened system photo picker');
+    });
+
+    document.getElementById('searchItunesCoverBtn').addEventListener('click', () => {
+      showToast('Downloaded High-Res (3000px) cover art');
+    });
+
+    document.getElementById('removeCoverBtn').addEventListener('click', () => {
+      showToast('Cover art removed');
+    });
+
+    // Save and Quick Save Actions
+    const handleSave = () => {
+      const title = document.getElementById('inputTitle').value || 'Track';
+      showToast(`Saved changes to "${title}"`);
+    };
+
+    document.getElementById('primarySaveBtn').addEventListener('click', handleSave);
+    document.getElementById('quickSaveBtn').addEventListener('click', handleSave);
+
+    // Revert/Undo Action
+    document.getElementById('undoBtn').addEventListener('click', () => {
+      showToast('Reverted to original tag values');
+    });
+  })();
+</script></main></body></html>

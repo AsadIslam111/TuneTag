@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "on-primary-container": "#1f0889", "on-primary-fixed-variant": "#3e34a6", "on-error": "#690005", "secondary": "#c7c1ee", "on-background": "#e4e1e8", "on-surface-variant": "#C7C5D0", "on-tertiary": "#4a2800", "on-primary": "#26168f", "surface-container": "#201F28", "outline": "#918f9e", "on-secondary": "#302c4f", "on-secondary-fixed": "#1b1739", "on-error-container": "#ffdad6", "on-primary-fixed": "#120068", "surface-variant": "#35343a", "surface-container-low": "#1B1B22", "primary-container": "#483FB0", "surface-bright": "#39393e", "secondary-fixed": "#e4dfff", "tertiary-container": "#be854b", "surface-container-high": "#2a292f", "surface-container-lowest": "#0e0e13", "background": "#131318", "on-secondary-fixed-variant": "#464267", "on-tertiary-container": "#412200", "primary-fixed": "#e3dfff", "tertiary-fixed": "#ffdcbf", "surface-container-highest": "#353440", "on-tertiary-fixed-variant": "#683c07", "surface-tint": "#c4c0ff", "surface": "#131318", "surface-dim": "#131318", "on-secondary-container": "#b6b0db", "error-container": "#93000A", "secondary-fixed-dim": "#c7c1ee", "on-surface": "#E4E1EC", "primary": "#c4c0ff", "error": "#FFB4AB", "primary-fixed-dim": "#c4c0ff", "inverse-primary": "#564ebf", "outline-variant": "#464552", "inverse-on-surface": "#303035", "on-tertiary-fixed": "#2d1600", "secondary-container": "#464267", "inverse-surface": "#e4e1e8", "tertiary": "#fab97b", "tertiary-fixed-dim": "#fab97b" }, borderRadius: { "DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px" }, spacing: { "space-xs": "0.25rem", "space-sm": "0.5rem", "gutter": "1rem", "gutter-tablet": "1.5rem", "margin-desktop": "3rem", "space-lg": "1.5rem", "margin": "1rem", "space-md": "1rem", "space-xl": "2rem", "margin-tablet": "2rem" }, fontFamily: { "body-md": ["Roboto Flex"], "label-lg": ["Roboto Flex"], "body-sm": ["Roboto Flex"], "headline-md": ["Roboto Flex"], "title-lg": ["Roboto Flex"], "label-sm": ["Roboto Flex"], "title-md": ["Roboto Flex"], "body-lg": ["Roboto Flex"], "headline-lg-mobile": ["Roboto Flex"], "label-md": ["Roboto Flex"], "headline-lg": ["Roboto Flex"] }, fontSize: { "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.02em", "fontWeight": "400" }], "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "400" }], "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "500" }], "title-lg": ["18px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500" }], "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "0.01em", "fontWeight": "500" }], "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0.01em", "fontWeight": "400" }], "headline-lg-mobile": ["26px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "500" }], "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }] } } } }</script></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><img alt="MP3 Tagger App Icon" class="h-8 w-auto object-contain flex-shrink-0" src="https://lh3.googleusercontent.com/aida/AEtjO1WlWfVy-Il5EJwrxfqdBxIptcMLQohAY7DIjgxU8edsNE9Yi-1ttW72gM8j5cF_FxHHD8EYw5dPWRo3ctFBj2L7k12zTCWiY3bz1l6BVqk9AWk1fkznb9_7STFO9KKOT0HTaxIy3TM-KvCvuy5COrx--W56Njya70starGtJqZ8P6OuVIaeKLyy2N5sIpK9CyYikhzEchRJ8JBFgc8wom8BeCLFMZ6jTXAa0oDHlP2cdSjTmPGAk1_xvg"/><div class="flex flex-col min-w-0"><span class="font-title-lg text-title-lg text-on-surface truncate">MP3 Tagger</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Tracks</span></div></div><div class="flex items-center gap-space-xs"><button class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container-highest transition-colors active:scale-95"><span class="material-symbols-outlined">search</span></button><button class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container-highest transition-colors active:scale-95"><span class="material-symbols-outlined">more_vert</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center ml-space-xs"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-20 bg-surface"><div class="flex flex-col w-full pb-24">
+<!-- Interactive View State Controller & Sticky Library Sub-header -->
+<div class="sticky top-0 z-30 bg-surface/90 backdrop-blur-xl px-margin pt-space-sm pb-space-sm space-y-space-sm">
+<!-- Category Filter Chips -->
+<div class="flex items-center gap-space-xs overflow-x-auto no-scrollbar py-0.5">
+<button class="group flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-container text-on-primary-container font-label-md text-label-md shadow-sm transition-transform active:scale-95 flex-shrink-0" type="button">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">music_note</span>
+<span>Tracks</span>
+<span class="ml-0.5 px-1.5 py-0.5 rounded-full bg-on-primary-container/15 text-on-primary-container text-[10px] font-semibold">142</span>
+</button>
+<button class="group flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" type="button">
+<span class="material-symbols-outlined text-[16px]">album</span>
+<span>Albums</span>
+</button>
+<button class="group flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" type="button">
+<span class="material-symbols-outlined text-[16px]">artist</span>
+<span>Artists</span>
+</button>
+<button class="group flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest font-label-md text-label-md transition-all active:scale-95 flex-shrink-0" type="button">
+<span class="material-symbols-outlined text-[16px]">folder</span>
+<span>Folders</span>
+</button>
+</div>
+<!-- Quick Sort, Filter Pills & Storage Status Ribbon -->
+<div class="flex items-center justify-between gap-space-sm pt-0.5">
+<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">sort</span>
+<span class="font-medium text-on-surface">Title (A-Z)</span>
+<span class="material-symbols-outlined text-[14px] text-outline">expand_more</span>
+</div>
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-tertiary font-label-sm text-label-sm transition-colors" id="filter-missing-toggle" type="button">
+<span class="material-symbols-outlined text-[14px] text-tertiary">warning</span>
+<span>Missing Tags</span>
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+</button>
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-primary font-label-sm text-label-sm transition-colors" id="filter-tagged-toggle" type="button">
+<span class="material-symbols-outlined text-[14px] text-primary">verified</span>
+<span>Organized</span>
+</button>
+</div>
+<button class="p-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface active:bg-surface-container-highest transition-colors flex-shrink-0" id="toggle-select-mode" title="Toggle Multi-Select Mode" type="button">
+<span class="material-symbols-outlined text-[18px]">checklist</span>
+</button>
+</div>
+</div>
+<!-- Multi-Select Floating Interactive Context Bar (Appears on selection) -->
+<div class="hidden mx-margin mt-space-xs p-3 rounded-lg bg-surface-container-high shadow-lg items-center justify-between transition-all duration-200" id="selection-bar">
+<div class="flex items-center gap-space-sm">
+<button class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest" id="deselect-all-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg text-on-surface" id="selected-count-label">2 tracks selected</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Batch metadata editing</span>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md shadow-sm active:scale-95 transition-all" id="batch-edit-trigger" type="button">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+<span>Batch Edit</span>
+</button>
+</div>
+</div>
+<!-- Library Overview Mini-Banner / Storage Stats -->
+<div class="mx-margin mt-space-sm mb-space-xs p-3.5 rounded-lg bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-[20px]">library_music</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-on-surface">Device Storage</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">/storage/emulated/0/Music • 12.4 GB</span>
+</div>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-primary hover:bg-surface-container transition-colors" title="Rescan Library" type="button">
+<span class="material-symbols-outlined text-[20px]">autorenew</span>
+</button>
+</div>
+<!-- Track List Section -->
+<div class="flex flex-col px-margin space-y-2 mt-2" id="track-list-container">
+<!-- Track Tile 1: Midnight City - M83 (Tagged & Ready) -->
+<div class="track-row group relative flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer" data-id="1">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<!-- Checkbox placeholder for Selection Mode -->
+<div class="select-checkbox hidden w-5 h-5 rounded-full border-2 border-outline flex items-center justify-center flex-shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-primary hidden">check</span>
+</div>
+<!-- 48x48 Album Art Thumbnail -->
+<div class="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-surface-container shadow-sm">
+<img class="w-full h-full object-cover" data-alt="Vibrant neon illuminated retro cityscape at dusk with deep indigo and electric purple sky, dreamy 80s synthwave aesthetic, sleek album art composition, warm analog glow" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBhJ2T7qPbqCb73pxO9ng52JGi5XV3ASG5VLnxanjHa2PAc5DTBph33LjjUpb6vOBTvfQxpCnHJtVcwFubVdsOafpCyWRVZOzZg35NhYVHs4XZO1hTZEHDOCgg8SmWDpEPugxazmD6Vg2RHl3pLzQ7752NqES125kH-Zuu524kdAmX5Bv9fz1CkeheDRVTasf6fQDWkFPmgAUBq-o3_MZ2w1aEaf_qpePgYWihDfoysYzi4NFRcjWHL"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+</div>
+<!-- Title, Artist & Tech specs -->
+<div class="flex flex-col min-w-0 pr-2">
+<div class="flex items-center gap-1.5">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">Midnight City</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">M83 • Hurry Up, We're Dreaming</span>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">320 kbps MP3</span>
+<span class="font-label-sm text-[11px] text-outline">4:04</span>
+<span class="font-label-sm text-[11px] text-outline">• ID3v2.4</span>
+</div>
+</div>
+</div>
+<!-- Tag Status & Action Menu -->
+<div class="flex items-center gap-1 flex-shrink-0">
+<!-- Green Tag Icon: Fully Tagged -->
+<div class="w-7 h-7 rounded-full bg-secondary-container/30 flex items-center justify-center text-primary" title="Complete Tags with Lyrics">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Track Tile 2: Starboy - The Weeknd (Missing Year/Genre) -->
+<div class="track-row group relative flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer" data-id="2">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<div class="select-checkbox hidden w-5 h-5 rounded-full border-2 border-outline flex items-center justify-center flex-shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-primary hidden">check</span>
+</div>
+<div class="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-surface-container shadow-sm">
+<img class="w-full h-full object-cover" data-alt="Minimalist bold pop portrait with neon magenta and electric cobalt backlight, dark atmospheric moody lighting, sleek modern R&amp;B album cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB9umWgIhtMrx-LmZ_ionUXvzVFSvVSVLzN8XG6z5xK9ZqVDKDnkDOkej4n8UNV7txZuDvtMcztzSTMZ28jDKrfb-FedTMPh0izkTyltv4niYPpc411GJkKde3ejCfKKbMeIuXW0lDtukqqGD3FLlZ4TLboq03VkB0UVsdEhM_HmStVM2dBMvAJIwcQciNYudUa_fnWzhaLNXfHT2Qh5jL3DR2efLmE1sDgmQ5dO4Q04-tiUa8kBUQN"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+</div>
+<div class="flex flex-col min-w-0 pr-2">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">Starboy</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">The Weeknd • Starboy</span>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">320 kbps MP3</span>
+<span class="font-label-sm text-[11px] text-outline">3:50</span>
+<span class="px-1 py-0.2 rounded bg-tertiary-container/30 text-tertiary font-label-sm text-[10px] font-medium">Missing Genre</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 flex-shrink-0">
+<!-- Amber warning tag badge -->
+<div class="w-7 h-7 rounded-full bg-tertiary-container/20 flex items-center justify-center text-tertiary" title="Tags Incomplete">
+<span class="material-symbols-outlined text-[16px]">label_important</span>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Track Tile 3: Get Lucky - Daft Punk (Complete tags + High Res art) -->
+<div class="track-row group relative flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer" data-id="3">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<div class="select-checkbox hidden w-5 h-5 rounded-full border-2 border-outline flex items-center justify-center flex-shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-primary hidden">check</span>
+</div>
+<div class="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-surface-container shadow-sm">
+<img class="w-full h-full object-cover" data-alt="Golden metallic robotic helmet silhouettes against a cosmic sunset horizon, warm vintage disco sheen with clean gradient sky and retro typography vibes" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCi5Ub5-Pbhfz2MLiLguVPpPYzdu9fODZvu24UD9RFq06A3jomNBm_n_LSrVpDpey8Ygd3ipuNwcgypzGmAKGbuWsQQgKEIlx1xJ_JsLDtLwC84s0qWyWbsyev9cJ8j14Fryz4-2qTS90KLKXXZlTb1CjgBoFhPRymad8_GCv-onB5qD0GiX6U8eF4hG1yQHF032q4k9W3AjXF-Ta7LFpn6NFY2xor5Jj6xR2AaMRpdSbfky1PomYMO"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+</div>
+<div class="flex flex-col min-w-0 pr-2">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">Get Lucky</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Daft Punk ft. Pharrell Williams • RAM</span>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">320 kbps MP3</span>
+<span class="font-label-sm text-[11px] text-outline">6:09</span>
+<span class="font-label-sm text-[11px] text-outline">• Synced Lyrics</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 flex-shrink-0">
+<div class="w-7 h-7 rounded-full bg-secondary-container/30 flex items-center justify-center text-primary" title="Complete Tags with Lyrics">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Track Tile 4: Resonance - HOME (Missing Cover Art & Year) -->
+<div class="track-row group relative flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer" data-id="4">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<div class="select-checkbox hidden w-5 h-5 rounded-full border-2 border-outline flex items-center justify-center flex-shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-primary hidden">check</span>
+</div>
+<!-- Stylized Audio placeholder graphic (No album art embedded) -->
+<div class="relative w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-[24px] text-tertiary">image_not_supported</span>
+<span class="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+</div>
+<div class="flex flex-col min-w-0 pr-2">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">Resonance</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">HOME • Odyssey</span>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">256 kbps MP3</span>
+<span class="font-label-sm text-[11px] text-outline">3:32</span>
+<span class="px-1.5 py-0.2 rounded bg-tertiary-container/30 text-tertiary font-label-sm text-[10px] font-medium">No Cover Art</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 flex-shrink-0">
+<div class="w-7 h-7 rounded-full bg-tertiary-container/20 flex items-center justify-center text-tertiary" title="Missing Album Art">
+<span class="material-symbols-outlined text-[16px]">warning</span>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Track Tile 5: Blinding Lights - The Weeknd (Complete) -->
+<div class="track-row group relative flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer" data-id="5">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<div class="select-checkbox hidden w-5 h-5 rounded-full border-2 border-outline flex items-center justify-center flex-shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-primary hidden">check</span>
+</div>
+<div class="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-surface-container shadow-sm">
+<img class="w-full h-full object-cover" data-alt="Dramatic cinematic red drenched neon street with intense shadows and blurred city lights, moody noir aesthetic with vivid crimson and black contrast" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCJvDLRC1wZh6hnuCkFW8_Uc8x2l2eTRgdHm6xIY6mg9nHvE-LMEGM0xKFjrhAz7F5acpr9w4x5WGKSsP6_6n2modpH02ZwLYkCeYop7FHKBGi_lEoSdYM_qOpOvsp3FyksAW19E_S_MjV4q8jYQOOqv1eLvFlWTl1BQQ4ssbqrFU3teYkx-5iPbnlViJDWRQN92pRQwZluEFNTmNnRQARbndYAphwc3oeU3s4ZGzK3eY3lkUdXE_Hg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+</div>
+<div class="flex flex-col min-w-0 pr-2">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">Blinding Lights</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">The Weeknd • After Hours</span>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">320 kbps MP3</span>
+<span class="font-label-sm text-[11px] text-outline">3:20</span>
+<span class="font-label-sm text-[11px] text-outline">• ID3v2.4</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 flex-shrink-0">
+<div class="w-7 h-7 rounded-full bg-secondary-container/30 flex items-center justify-center text-primary" title="Complete Tags with Lyrics">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Track Tile 6: Instant Crush - Daft Punk (Raw File Name / Untagged) -->
+<div class="track-row group relative flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer" data-id="6">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<div class="select-checkbox hidden w-5 h-5 rounded-full border-2 border-outline flex items-center justify-center flex-shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-on-primary hidden">check</span>
+</div>
+<div class="relative w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-outline">
+<span class="material-symbols-outlined text-[24px]">music_note</span>
+</div>
+<div class="flex flex-col min-w-0 pr-2">
+<span class="font-title-md text-title-md text-on-surface truncate font-semibold">track04_unmastered.mp3</span>
+<span class="font-body-sm text-body-sm text-tertiary truncate">Unknown Artist • Unknown Album</span>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-error-container/30 text-error font-label-sm text-[10px] font-medium">Needs Auto-Tagging</span>
+<span class="font-label-sm text-[11px] text-outline">5:37</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1 flex-shrink-0">
+<div class="w-7 h-7 rounded-full bg-error-container/20 flex items-center justify-center text-error" title="No Metadata Found">
+<span class="material-symbols-outlined text-[16px]">priority_high</span>
+</div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Empty / Scanned End Note -->
+<div class="flex flex-col items-center justify-center py-6 px-margin text-center">
+<div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant mb-2">
+<span class="material-symbols-outlined text-[22px]">folder_special</span>
+</div>
+<span class="font-title-md text-title-md text-on-surface">End of Track Library</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 max-w-xs">
+      All 142 MP3 audio files scanned from internal and SD card storage.
+    </p>
+</div>
+<!-- Material 3 Floating Action Button (FAB) / Quick Action Dock -->
+<div class="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2.5">
+<!-- Scan Storage Extended Pill FAB -->
+<button class="flex items-center gap-2.5 h-14 pl-4 pr-5 rounded-full bg-primary-container text-on-primary-container shadow-xl hover:scale-105 active:scale-95 transition-all border-none" id="scan-fab" type="button">
+<span class="material-symbols-outlined text-[24px]">sync</span>
+<span class="font-label-lg text-label-lg font-semibold tracking-wide">Scan Storage</span>
+</button>
+</div>
+</div>
+<script>
+  (function() {
+    let selectionMode = false;
+    let selectedIds = new Set();
+
+    const toggleSelectBtn = document.getElementById('toggle-select-mode');
+    const selectionBar = document.getElementById('selection-bar');
+    const deselectBtn = document.getElementById('deselect-all-btn');
+    const selectedCountLabel = document.getElementById('selected-count-label');
+    const trackRows = document.querySelectorAll('.track-row');
+    const scanFab = document.getElementById('scan-fab');
+
+    function updateSelectionUI() {
+      if (selectionMode) {
+        selectionBar.classList.remove('hidden');
+        selectionBar.classList.add('flex');
+        trackRows.forEach(row => {
+          const checkbox = row.querySelector('.select-checkbox');
+          if (checkbox) checkbox.classList.remove('hidden');
+        });
+        if (scanFab) {
+          scanFab.classList.add('scale-0', 'opacity-0');
+        }
+      } else {
+        selectionBar.classList.add('hidden');
+        selectionBar.classList.remove('flex');
+        selectedIds.clear();
+        trackRows.forEach(row => {
+          const checkbox = row.querySelector('.select-checkbox');
+          if (checkbox) {
+            checkbox.classList.add('hidden');
+            checkbox.classList.remove('bg-primary', 'border-primary');
+            checkbox.classList.add('border-outline');
+            const icon = checkbox.querySelector('.material-symbols-outlined');
+            if (icon) icon.classList.add('hidden');
+          }
+          row.classList.remove('bg-surface-container-high');
+          row.classList.add('bg-surface-container-low');
+        });
+        if (scanFab) {
+          scanFab.classList.remove('scale-0', 'opacity-0');
+        }
+      }
+      selectedCountLabel.textContent = `${selectedIds.size} ${selectedIds.size === 1 ? 'track' : 'tracks'} selected`;
+    }
+
+    if (toggleSelectBtn) {
+      toggleSelectBtn.addEventListener('click', () => {
+        selectionMode = !selectionMode;
+        if (selectionMode && selectedIds.size === 0) {
+          // pre-select first 2 for demonstration of rich state
+          selectedIds.add('1');
+          selectedIds.add('2');
+          highlightRow('1', true);
+          highlightRow('2', true);
+        }
+        updateSelectionUI();
+      });
+    }
+
+    if (deselectBtn) {
+      deselectBtn.addEventListener('click', () => {
+        selectionMode = false;
+        updateSelectionUI();
+      });
+    }
+
+    function highlightRow(id, isSelected) {
+      const row = document.querySelector(`.track-row[data-id="${id}"]`);
+      if (!row) return;
+      const checkbox = row.querySelector('.select-checkbox');
+      const icon = checkbox ? checkbox.querySelector('.material-symbols-outlined') : null;
+
+      if (isSelected) {
+        row.classList.remove('bg-surface-container-low');
+        row.classList.add('bg-surface-container-high');
+        if (checkbox) {
+          checkbox.classList.add('bg-primary', 'border-primary');
+          checkbox.classList.remove('border-outline');
+        }
+        if (icon) icon.classList.remove('hidden');
+      } else {
+        row.classList.remove('bg-surface-container-high');
+        row.classList.add('bg-surface-container-low');
+        if (checkbox) {
+          checkbox.classList.remove('bg-primary', 'border-primary');
+          checkbox.classList.add('border-outline');
+        }
+        if (icon) icon.classList.add('hidden');
+      }
+    }
+
+    trackRows.forEach(row => {
+      let pressTimer;
+      const id = row.getAttribute('data-id');
+
+      // Long press triggers multi-selection mode on mobile
+      row.addEventListener('touchstart', (e) => {
+        pressTimer = setTimeout(() => {
+          if (!selectionMode) {
+            selectionMode = true;
+            selectedIds.add(id);
+            highlightRow(id, true);
+            updateSelectionUI();
+          }
+        }, 500);
+      });
+
+      row.addEventListener('touchend', () => clearTimeout(pressTimer));
+      row.addEventListener('touchmove', () => clearTimeout(pressTimer));
+
+      // Click behavior
+      row.addEventListener('click', (e) => {
+        // If clicking more menu button specifically, avoid selection toggle
+        if (e.target.closest('button')) return;
+
+        if (selectionMode) {
+          if (selectedIds.has(id)) {
+            selectedIds.delete(id);
+            highlightRow(id, false);
+          } else {
+            selectedIds.add(id);
+            highlightRow(id, true);
+          }
+          selectedCountLabel.textContent = `${selectedIds.size} ${selectedIds.size === 1 ? 'track' : 'tracks'} selected`;
+          if (selectedIds.size === 0) {
+            selectionMode = false;
+            updateSelectionUI();
+          }
+        } else {
+          // Simulating navigate to Single Tag Editor for this track
+          row.classList.add('opacity-75');
+          setTimeout(() => row.classList.remove('opacity-75'), 180);
+        }
+      });
+    });
+
+    // Quick filter chip feedback
+    const missingFilter = document.getElementById('filter-missing-toggle');
+    const taggedFilter = document.getElementById('filter-tagged-toggle');
+
+    if (missingFilter) {
+      missingFilter.addEventListener('click', () => {
+        missingFilter.classList.toggle('bg-tertiary-container');
+        missingFilter.classList.toggle('text-on-tertiary-container');
+      });
+    }
+
+    if (taggedFilter) {
+      taggedFilter.addEventListener('click', () => {
+        taggedFilter.classList.toggle('bg-secondary-container');
+        taggedFilter.classList.toggle('text-on-secondary-container');
+      });
+    }
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-high/90 backdrop-blur-xl shadow-[0_-2px_12px_rgba(0,0,0,0.3)]" data-active-classes="[&amp;_.active-pill]:bg-secondary-container [&amp;_.active-pill]:text-on-secondary-container text-on-surface font-semibold"><div class="flex justify-around items-center h-20 px-space-xs"><a aria-current="page" class="group flex flex-col items-center justify-center w-16 min-h-[48px] py-space-xs transition-all [&amp;_.active-pill]:bg-secondary-container [&amp;_.active-pill]:text-on-secondary-container text-on-surface font-semibold" data-path="tracks" href="#"><div class="active-pill flex items-center justify-center w-14 h-8 rounded-full transition-all group-active:scale-95"><span class="material-symbols-outlined text-[24px]">music_note</span></div><span class="font-label-md text-label-md mt-1 truncate">Tracks</span></a><a class="group flex flex-col items-center justify-center w-16 min-h-[48px] py-space-xs text-on-surface-variant hover:text-on-surface transition-all" data-path="albums" href="#"><div class="active-pill flex items-center justify-center w-14 h-8 rounded-full transition-all group-active:scale-95"><span class="material-symbols-outlined text-[24px]">album</span></div><span class="font-label-md text-label-md mt-1 truncate">Albums</span></a><a class="group flex flex-col items-center justify-center w-16 min-h-[48px] py-space-xs text-on-surface-variant hover:text-on-surface transition-all" data-path="artists" href="#"><div class="active-pill flex items-center justify-center w-14 h-8 rounded-full transition-all group-active:scale-95"><span class="material-symbols-outlined text-[24px]">artist</span></div><span class="font-label-md text-label-md mt-1 truncate">Artists</span></a><a class="group flex flex-col items-center justify-center w-16 min-h-[48px] py-space-xs text-on-surface-variant hover:text-on-surface transition-all" data-path="folders" href="#"><div class="active-pill flex items-center justify-center w-14 h-8 rounded-full transition-all group-active:scale-95"><span class="material-symbols-outlined text-[24px]">folder</span></div><span class="font-label-md text-label-md mt-1 truncate">Folders</span></a></div></nav></body></html>

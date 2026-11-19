@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:path/path.dart' as p;
 import '../models/track.dart';
 import '../services/tagger_service.dart';
 import 'single_tag_editor_screen.dart';
@@ -26,7 +27,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _isSelectMode = false;
   bool _isScanning = false;
   final Set<String> _selectedIds = {};
-  bool _showSearchBar = false;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
@@ -559,28 +559,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(_showSearchBar ? Icons.close : Icons.search),
-            onPressed: () {
-              setState(() {
-                _showSearchBar = !_showSearchBar;
-                if (!_showSearchBar) {
-                  _searchController.clear();
-                  _searchQuery = '';
-                  _invalidateFilteredTracks();
-                  _searchFocusNode.unfocus();
-                } else {
-                  // Automatically request focus and pop up the keyboard
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && _showSearchBar) {
-                      FocusScope.of(context).requestFocus(_searchFocusNode);
-                    }
-                  });
-                }
-              });
-            },
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Rescan Folder',
+            onPressed: _rescanFolder,
           ),
           IconButton(
-            icon: const Icon(Icons.settings),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
             onPressed: () {
               Navigator.push(
                 context,
@@ -592,43 +577,47 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
       body: Column(
         children: [
-          // Collapsible Search Input
-          if (_showSearchBar)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                autofocus: true,
-                onChanged: (val) => setState(() {
-                  _searchQuery = val.trim();
-                  _invalidateFilteredTracks();
-                }),
-                decoration: InputDecoration(
-                  hintText: 'Search title, artist, album...',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                              _invalidateFilteredTracks();
-                            });
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(30),
-                    borderSide: BorderSide.none,
+          // Floating Minimal Material 3 Search Bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: SearchBar(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              hintText: 'Search songs, artists, albums...',
+              elevation: const WidgetStatePropertyAll(0),
+              backgroundColor: WidgetStatePropertyAll(
+                Theme.of(context).colorScheme.surfaceContainer,
+              ),
+              leading: Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              trailing: [
+                if (_searchQuery.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _invalidateFilteredTracks();
+                      });
+                    },
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                ),
+              ],
+              onChanged: (val) => setState(() {
+                _searchQuery = val.trim();
+                _invalidateFilteredTracks();
+              }),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 14),
+              ),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
               ),
             ),
+          ),
 
           // Category Chips Bar
           SingleChildScrollView(
@@ -689,7 +678,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              'MUSIC FOLDER DIRECTORY',
+                              'MUSIC FOLDER',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -757,81 +746,96 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     physics: const BouncingScrollPhysics(),
                     child: Row(
                       children: [
-                        // Sort Dropdown
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: DropdownButton<String>(
-                            value: _sortOrder,
-                            underline: const SizedBox(),
-                            dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-                            icon: Icon(Icons.expand_more, size: 16, color: Theme.of(context).colorScheme.outline),
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12),
-                            items: const [
-                              DropdownMenuItem(value: 'title', child: Text('Title (A-Z)')),
-                              DropdownMenuItem(value: 'artist', child: Text('Artist (A-Z)')),
-                              DropdownMenuItem(value: 'year', child: Text('Year')),
-                              DropdownMenuItem(value: 'filename', child: Text('Filename')),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() {
-                                  _sortOrder = val;
-                                  _invalidateFilteredTracks();
-                                });
-                              }
-                            },
+                        // Sort Dropdown Capsule
+                        SizedBox(
+                          width: 125,
+                          height: 36,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surfaceContainer,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _sortOrder,
+                                isDense: true,
+                                isExpanded: true,
+                                dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                                icon: Icon(Icons.expand_more, size: 16, color: Theme.of(context).colorScheme.outline),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w500),
+                                items: const [
+                                  DropdownMenuItem(value: 'title', child: Text('Title (A-Z)')),
+                                  DropdownMenuItem(value: 'artist', child: Text('Artist (A-Z)')),
+                                  DropdownMenuItem(value: 'year', child: Text('Year')),
+                                  DropdownMenuItem(value: 'filename', child: Text('Filename')),
+                                ],
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _sortOrder = val;
+                                      _invalidateFilteredTracks();
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
 
-                        // Missing Tags Filter
-                        FilterChip(
-                          showCheckmark: false,
-                          label: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text('Missing Tags', style: TextStyle(fontSize: 11)),
-                              if (missingTagsCount > 0) ...[
-                                const SizedBox(width: 5),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.error,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    '$missingTagsCount',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).colorScheme.onError,
+                        // Missing Tags Filter Capsule
+                        SizedBox(
+                          height: 36,
+                          child: FilterChip(
+                            showCheckmark: false,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            labelPadding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            label: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text('Missing Tags', style: TextStyle(fontSize: 11)),
+                                if (missingTagsCount > 0) ...[
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).colorScheme.error,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(context).colorScheme.onError,
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ],
-                            ],
+                            ),
+                            avatar: Icon(
+                              Icons.warning_amber_rounded,
+                              size: 14,
+                              color: _filterMissing
+                                  ? Theme.of(context).colorScheme.onErrorContainer
+                                  : Theme.of(context).colorScheme.error,
+                            ),
+                            selected: _filterMissing,
+                            selectedColor: Theme.of(context).colorScheme.errorContainer,
+                            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+                            onSelected: (val) {
+                              setState(() {
+                                _filterMissing = val;
+                                if (val) _filterOrganized = false;
+                                _invalidateFilteredTracks();
+                              });
+                            },
                           ),
-                          avatar: Icon(
-                            Icons.warning_amber_rounded,
-                            size: 14,
-                            color: _filterMissing
-                                ? Theme.of(context).colorScheme.onErrorContainer
-                                : Theme.of(context).colorScheme.error,
-                          ),
-                          selected: _filterMissing,
-                          selectedColor: Theme.of(context).colorScheme.errorContainer,
-                          backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-                          onSelected: (val) {
-                            setState(() {
-                              _filterMissing = val;
-                              if (val) _filterOrganized = false;
-                              _invalidateFilteredTracks();
-                            });
-                          },
                         ),
                         const SizedBox(width: 6),
 
@@ -966,13 +970,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
 
-          // Track List
+          // Content View based on active tab
           Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Text('No tracks found', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-                  )
-                : ListView.builder(
+            child: _buildCurrentTabView(filtered),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentTabView(List<Track> filtered) {
+    if (_activeTab == 'albums') {
+      return _buildAlbumsView(filtered);
+    } else if (_activeTab == 'artists') {
+      return _buildArtistsView(filtered);
+    } else if (_activeTab == 'folders') {
+      return _buildFoldersView(filtered);
+    }
+    return _buildTracksView(filtered);
+  }
+
+  Widget _buildTracksView(List<Track> filtered) {
+    if (filtered.isEmpty) {
+      return Center(
+        child: Text('No tracks found', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+      );
+    }
+    return ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     cacheExtent: 350,
                     itemCount: filtered.length,
@@ -1080,16 +1104,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                         ),
                                       ],
 
-                                      // Album Cover Thumbnail
-                                      Container(
-                                        width: 44,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.surfaceContainer,
-                                          borderRadius: BorderRadius.circular(10),
+                                      // Album Cover Thumbnail with Hero animation
+                                      Hero(
+                                        tag: 'cover-',
+                                        child: Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context).colorScheme.surfaceContainer,
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: coverWidget,
                                         ),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: coverWidget,
                                       ),
                                       const SizedBox(width: 10),
 
@@ -1269,10 +1296,460 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                     );
                   },
-                  ),
+                );
+  }
+
+  Widget _buildAlbumsView(List<Track> filtered) {
+    final Map<String, List<Track>> albumMap = {};
+    for (final track in filtered) {
+      final albumName = track.displayAlbum;
+      albumMap.putIfAbsent(albumName, () => []).add(track);
+    }
+
+    final albumKeys = albumMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    if (albumKeys.isEmpty) {
+      return Center(
+        child: Text('No albums found', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: albumKeys.length,
+      itemBuilder: (context, index) {
+        final albumName = albumKeys[index];
+        final tracks = albumMap[albumName]!;
+        final firstWithCover = tracks.firstWhere(
+          (t) => (t.coverBytes != null && t.coverBytes!.isNotEmpty) || (t.coverUrl != null && t.coverUrl!.isNotEmpty),
+          orElse: () => tracks.first,
+        );
+
+        Widget coverWidget;
+        if (firstWithCover.coverBytes != null && firstWithCover.coverBytes!.isNotEmpty) {
+          coverWidget = Image.memory(
+            firstWithCover.coverBytes!,
+            width: 56,
+            height: 56,
+            cacheWidth: 128,
+            cacheHeight: 128,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Icon(Icons.album, color: Theme.of(context).colorScheme.primary, size: 28),
+          );
+        } else if (firstWithCover.coverUrl != null && firstWithCover.coverUrl!.isNotEmpty) {
+          coverWidget = Image.network(
+            firstWithCover.coverUrl!,
+            width: 56,
+            height: 56,
+            cacheWidth: 128,
+            cacheHeight: 128,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Icon(Icons.album, color: Theme.of(context).colorScheme.primary, size: 28),
+          );
+        } else {
+          coverWidget = Container(
+            width: 56,
+            height: 56,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Icon(Icons.album, color: Theme.of(context).colorScheme.primary, size: 28),
+          );
+        }
+
+        final artistName = tracks.map((t) => t.displayArtist).toSet().join(', ');
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.25),
+            ),
           ),
-        ],
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _showGroupedTracksModal('Album: $albumName', artistName, tracks),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(width: 56, height: 56, child: coverWidget),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            albumName,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            artistName,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${tracks.length} ${tracks.length == 1 ? "track" : "tracks"}',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.outline, size: 20),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildArtistsView(List<Track> filtered) {
+    final Map<String, List<Track>> artistMap = {};
+    for (final track in filtered) {
+      final artistName = track.displayArtist;
+      artistMap.putIfAbsent(artistName, () => []).add(track);
+    }
+
+    final artistKeys = artistMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    if (artistKeys.isEmpty) {
+      return Center(
+        child: Text('No artists found', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: artistKeys.length,
+      itemBuilder: (context, index) {
+        final artistName = artistKeys[index];
+        final tracks = artistMap[artistName]!;
+        final albumCount = tracks.map((t) => t.album).where((a) => a.isNotEmpty).toSet().length;
+
+        final firstWithCover = tracks.firstWhere(
+          (t) => (t.coverBytes != null && t.coverBytes!.isNotEmpty) || (t.coverUrl != null && t.coverUrl!.isNotEmpty),
+          orElse: () => tracks.first,
+        );
+
+        Widget coverWidget;
+        if (firstWithCover.coverBytes != null && firstWithCover.coverBytes!.isNotEmpty) {
+          coverWidget = Image.memory(
+            firstWithCover.coverBytes!,
+            width: 52,
+            height: 52,
+            cacheWidth: 128,
+            cacheHeight: 128,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Icon(Icons.person, color: Theme.of(context).colorScheme.primary, size: 26),
+          );
+        } else if (firstWithCover.coverUrl != null && firstWithCover.coverUrl!.isNotEmpty) {
+          coverWidget = Image.network(
+            firstWithCover.coverUrl!,
+            width: 52,
+            height: 52,
+            cacheWidth: 128,
+            cacheHeight: 128,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Icon(Icons.person, color: Theme.of(context).colorScheme.primary, size: 26),
+          );
+        } else {
+          coverWidget = Container(
+            width: 52,
+            height: 52,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Icon(Icons.person, color: Theme.of(context).colorScheme.primary, size: 26),
+          );
+        }
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _showGroupedTracksModal('Artist: $artistName', '$albumCount Albums • ${tracks.length} Tracks', tracks),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipOval(
+                      child: SizedBox(width: 52, height: 52, child: coverWidget),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            artistName,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$albumCount Albums • ${tracks.length} ${tracks.length == 1 ? "track" : "tracks"}',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.outline, size: 20),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFoldersView(List<Track> filtered) {
+    final Map<String, List<Track>> folderMap = {};
+    for (final track in filtered) {
+      final dir = p.dirname(track.filePath);
+      folderMap.putIfAbsent(dir, () => []).add(track);
+    }
+
+    final folderKeys = folderMap.keys.toList()..sort();
+
+    if (folderKeys.isEmpty) {
+      return Center(
+        child: Text('No folders found', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: folderKeys.length,
+      itemBuilder: (context, index) {
+        final folderPath = folderKeys[index];
+        final tracks = folderMap[folderPath]!;
+        final folderName = p.basename(folderPath);
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _showGroupedTracksModal('Folder: $folderName', folderPath, tracks),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.folder, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 24),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            folderName,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            folderPath,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${tracks.length} tracks',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.outline, size: 20),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showGroupedTracksModal(String title, String subtitle, List<Track> groupTracks) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.4,
+          maxChildSize: 0.95,
+          expand: false,
+          builder: (context, scrollController) {
+            return Column(
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 12, bottom: 8),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    itemCount: groupTracks.length,
+                    itemBuilder: (context, i) {
+                      final track = groupTracks[i];
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                          ),
+                          child: track.coverBytes != null && track.coverBytes!.isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.memory(track.coverBytes!, fit: BoxFit.cover, cacheWidth: 96, cacheHeight: 96),
+                                )
+                              : Icon(Icons.music_note, color: Theme.of(context).colorScheme.primary, size: 20),
+                        ),
+                        title: Text(track.displayTitle, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('${track.displayArtist} • ${track.durationFormatted}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => SingleTagEditorScreen(track: track)),
+                          ).then((_) {
+                            if (mounted) setState(() => _updateLibraryStats());
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 

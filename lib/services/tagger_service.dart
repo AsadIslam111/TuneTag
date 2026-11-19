@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -63,22 +64,12 @@ class TaggerService {
   static Future<bool> requestStoragePermission() async {
     if (!Platform.isAndroid) return true;
 
-    // Check Android 11+ manage external storage for file rename/tag write
-    if (await Permission.manageExternalStorage.isGranted) {
-      return true;
-    }
-
-    final manageStatus = await Permission.manageExternalStorage.request();
-    if (manageStatus.isGranted) {
-      return true;
-    }
-
     // Check Android 13+ audio permission
     if (await Permission.audio.request().isGranted) {
       return true;
     }
 
-    // Try standard storage permission
+    // Try standard storage permission (Android 12 and below)
     final status = await Permission.storage.request();
     return status.isGranted;
   }
@@ -197,14 +188,14 @@ class TaggerService {
           id: file.path,
           filePath: file.path,
           filename: p.basename(file.path),
-          title: tag.title ?? '',
-          artist: tag.trackArtist ?? '',
-          album: tag.album ?? '',
-          year: tag.year != null ? tag.year.toString() : '',
-          genre: tag.genre ?? '',
+          title: (tag.title ?? '').replaceAll('\u0000', '').trim(),
+          artist: (tag.trackArtist ?? '').replaceAll('\u0000', '').trim(),
+          album: (tag.album ?? '').replaceAll('\u0000', '').trim(),
+          year: tag.year != null ? tag.year.toString().replaceAll('\u0000', '').trim() : '',
+          genre: (tag.genre ?? '').replaceAll('\u0000', '').trim(),
           trackNo: tag.trackNumber != null ? tag.trackNumber.toString() : '',
           discNo: tag.discNumber != null ? tag.discNumber.toString() : '',
-          lyrics: tag.lyrics ?? '',
+          lyrics: (tag.lyrics ?? '').replaceAll('\u0000', '').trim(),
           hasCover: coverBytes != null,
           coverBytes: coverBytes,
           sizeMb: double.parse(sizeMb.toStringAsFixed(1)),
@@ -244,6 +235,8 @@ class TaggerService {
     String trackNo = '';
     String lyrics = '';
     Uint8List? coverBytes;
+    int detectedBitrate = 320;
+    int? detectedDurationSec;
 
     RandomAccessFile? raf;
     try {
@@ -297,6 +290,12 @@ class TaggerService {
               genre = _decodeTextFrame(frameBytes);
             } else if (frameId == 'TRCK') {
               trackNo = _decodeTextFrame(frameBytes);
+            } else if (frameId == 'TLEN') {
+              final tlenStr = _decodeTextFrame(frameBytes);
+              final tlenMs = int.tryParse(tlenStr);
+              if (tlenMs != null && tlenMs > 0) {
+                detectedDurationSec = tlenMs ~/ 1000;
+              }
             } else if (frameId == 'USLT') {
               lyrics = _decodeLyricsFrame(frameBytes);
             } else if (frameId == 'APIC' && coverBytes == null) {
@@ -305,12 +304,23 @@ class TaggerService {
 
             offset += frameSize;
           }
+
+          // Scan MPEG header right after ID3 tag for actual bitrate & duration
+          final mpegInfo = _parseMpegAudioHeader(raf, 10 + tagSize, stat.size);
+          if (mpegInfo != null) {
+            detectedBitrate = mpegInfo.$1;
+            detectedDurationSec ??= mpegInfo.$2;
+          }
         }
       }
     } catch (_) {
     } finally {
       await raf?.close();
     }
+
+    final durationFormatted = (detectedDurationSec != null && detectedDurationSec > 0)
+        ? '${(detectedDurationSec ~/ 60)}:${(detectedDurationSec % 60).toString().padLeft(2, '0')}'
+        : '3:30';
 
     return Track(
       id: file.path,
@@ -326,9 +336,51 @@ class TaggerService {
       hasCover: coverBytes != null,
       coverBytes: coverBytes,
       sizeMb: double.parse(sizeMb.toStringAsFixed(1)),
-      durationFormatted: '3:30',
-      bitrate: 320,
+      durationFormatted: durationFormatted,
+      bitrate: detectedBitrate,
     );
+  }
+
+  static (int bitrate, int durationSec)? _parseMpegAudioHeader(
+      RandomAccessFile raf, int audioOffset, int fileSize) {
+    try {
+      raf.setPositionSync(audioOffset);
+      final searchLength = min(65536, max(0, fileSize - audioOffset));
+      if (searchLength < 4) return null;
+      final searchBuffer = raf.readSync(searchLength);
+
+      for (int i = 0; i <= searchBuffer.length - 4; i++) {
+        if (searchBuffer[i] == 0xFF && (searchBuffer[i + 1] & 0xE0) == 0xE0) {
+          final b2 = searchBuffer[i + 1];
+          final b3 = searchBuffer[i + 2];
+          final version = (b2 >> 3) & 3; // 3: MPEG 1, 2: MPEG 2, 0: MPEG 2.5
+          final layer = (b2 >> 1) & 3; // 1: Layer III, 2: Layer II, 3: Layer I
+          if (version == 1 || layer == 0) continue;
+
+          final bitrateIdx = (b3 >> 4) & 15;
+          if (bitrateIdx == 0 || bitrateIdx == 15) continue;
+
+          int bitrateKbps = 0;
+          if (version == 3 && layer == 1) {
+            const rates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+            bitrateKbps = rates[bitrateIdx];
+          } else if ((version == 2 || version == 0) && layer == 1) {
+            const rates = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+            bitrateKbps = rates[bitrateIdx];
+          } else {
+            const rates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+            bitrateKbps = rates[bitrateIdx];
+          }
+
+          if (bitrateKbps > 0) {
+            final audioBytes = fileSize - (audioOffset + i);
+            final durationSec = (audioBytes * 8) ~/ (bitrateKbps * 1000);
+            return (bitrateKbps, durationSec);
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   static int _parseSynchsafe(Uint8List bytes, int offset) {
@@ -344,8 +396,9 @@ class TaggerService {
     final textBytes = bytes.sublist(1);
 
     try {
+      String text;
       if (encoding == 3) {
-        return utf8.decode(textBytes, allowMalformed: true).trim();
+        text = utf8.decode(textBytes, allowMalformed: true);
       } else if (encoding == 1 || encoding == 2) {
         // UTF-16 with Byte Order Mark (BOM) or native endianness
         final raw = Uint8List.fromList(textBytes);
@@ -367,10 +420,11 @@ class TaggerService {
               : ((raw[i + 1] << 8) | raw[i]);
           if (code != 0) charCodes.add(code);
         }
-        return String.fromCharCodes(charCodes).trim();
+        text = String.fromCharCodes(charCodes);
       } else {
-        return latin1.decode(textBytes, allowInvalid: true).trim();
+        text = latin1.decode(textBytes, allowInvalid: true);
       }
+      return text.replaceAll('\u0000', '').trim();
     } catch (_) {
       return '';
     }
@@ -387,7 +441,7 @@ class TaggerService {
     contentOffset++; // Skip null byte
     if (contentOffset >= bytes.length) return '';
 
-    return utf8.decode(bytes.sublist(contentOffset), allowMalformed: true).trim();
+    return utf8.decode(bytes.sublist(contentOffset), allowMalformed: true).replaceAll('\u0000', '').trim();
   }
 
   static Uint8List? _decodeApicFrame(Uint8List bytes) {
@@ -425,11 +479,12 @@ class TaggerService {
 
   static String generateFilename(Track track, {String? customTemplate}) {
     final pattern = customTemplate ?? renameTemplate;
-    final artist = track.artist.isNotEmpty ? track.artist : 'Unknown Artist';
-    final title = track.title.isNotEmpty ? track.title : track.displayTitle;
-    final album = track.album.isNotEmpty ? track.album : 'Unknown Album';
-    final year = track.year;
-    final trackNo = track.trackNo.isNotEmpty ? track.trackNo.padLeft(2, '0') : '01';
+    final artist = (track.artist.isNotEmpty ? track.artist : 'Unknown Artist').replaceAll('\u0000', '').trim();
+    final title = (track.title.isNotEmpty ? track.title : track.displayTitle).replaceAll('\u0000', '').trim();
+    final album = (track.album.isNotEmpty ? track.album : 'Unknown Album').replaceAll('\u0000', '').trim();
+    final year = track.year.replaceAll('\u0000', '').trim();
+    final rawTrackNo = track.trackNo.replaceAll('\u0000', '').trim();
+    final trackNo = rawTrackNo.isNotEmpty ? rawTrackNo.split('/').first.padLeft(2, '0') : '01';
 
     String result = pattern
         .replaceAll('%artist%', artist)
@@ -438,7 +493,7 @@ class TaggerService {
         .replaceAll('%year%', year)
         .replaceAll('%track%', trackNo);
 
-    result = result.replaceAll(RegExp(r'[\\/*?:"<>|]'), '').trim();
+    result = result.replaceAll(RegExp(r'[\\/*?:"<>|\x00]'), '').trim();
     result = result.replaceAll(RegExp(r'[.\s]+$'), '');
     if (result.isEmpty) result = 'Untitled';
 
@@ -462,10 +517,10 @@ class TaggerService {
         title: track.title.isNotEmpty ? track.title : null,
         trackArtist: track.artist.isNotEmpty ? track.artist : null,
         album: track.album.isNotEmpty ? track.album : null,
-        year: int.tryParse(track.year),
+        year: int.tryParse(track.year.replaceAll('\u0000', '').trim()),
         genre: track.genre.isNotEmpty ? track.genre : null,
-        trackNumber: int.tryParse(track.trackNo),
-        discNumber: int.tryParse(track.discNo),
+        trackNumber: int.tryParse(track.trackNo.replaceAll('\u0000', '').split('/').first.trim()),
+        discNumber: int.tryParse(track.discNo.replaceAll('\u0000', '').split('/').first.trim()),
         lyrics: track.lyrics.isNotEmpty ? track.lyrics : null,
         pictures: pictures,
       );
@@ -481,7 +536,7 @@ class TaggerService {
 
   static Future<RenameResult> renameFile(Track track, String newFilename) async {
     // 1. Sanitize the filename
-    String cleaned = newFilename.replaceAll(RegExp(r'[\\/*?:"<>|]'), '').trim();
+    String cleaned = newFilename.replaceAll(RegExp(r'[\\/*?:"<>|\x00]'), '').trim();
     if (cleaned.isEmpty) {
       return RenameResult(
         success: false,
@@ -510,14 +565,15 @@ class TaggerService {
       );
     }
 
-    // 3. Check storage management permission on Android
+    // 3. Check storage/audio permissions on Android
     if (Platform.isAndroid) {
-      final hasManagePerm = await Permission.manageExternalStorage.isGranted;
-      if (!hasManagePerm) {
-        final reqStatus = await Permission.manageExternalStorage.request();
-        if (!reqStatus.isGranted) {
-          final storageGranted = await Permission.storage.isGranted;
-          if (!storageGranted) {
+      final hasAudio = await Permission.audio.isGranted;
+      final hasStorage = await Permission.storage.isGranted;
+      if (!hasAudio && !hasStorage) {
+        final audioReq = await Permission.audio.request();
+        if (!audioReq.isGranted) {
+          final storageReq = await Permission.storage.request();
+          if (!storageReq.isGranted) {
             return RenameResult(
               success: false,
               message:
@@ -576,9 +632,14 @@ class TaggerService {
         message: 'Successfully renamed "$oldName" to "$cleaned".',
       );
     } catch (e) {
+      final errStr = e.toString();
+      String userFriendlyMessage = 'Failed to rename file: $errStr';
+      if (errStr.contains('errno = 1') || errStr.contains('Operation not permitted') || errStr.contains('PathAccessException')) {
+        userFriendlyMessage = 'Cannot rename file: Android Scoped Storage restriction. Renaming files on Android 11+ requires Storage Access Framework authorization for this folder.';
+      }
       return RenameResult(
         success: false,
-        message: 'Failed to rename file: ${e.toString()}',
+        message: userFriendlyMessage,
       );
     }
   }

@@ -1,7 +1,7 @@
 name: tunetag
 description: "TuneTag - Material 3 MP3 Tag Editor Android Application."
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.0+5
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -10,18 +10,18 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
-  file_picker: ^8.0.0
+  file_picker: ^13.3.2
   path: ^1.9.0
-  intl: ^0.19.0
-  google_fonts: ^6.2.0
+  intl: ^0.20.3
+  google_fonts: ^8.2.1
   shared_preferences: ^2.5.5
-  permission_handler: ^11.3.1
+  permission_handler: ^13.0.2
   audiotags: ^1.4.5
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true
