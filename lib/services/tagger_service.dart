@@ -74,13 +74,23 @@ class TaggerService {
     return status.isGranted;
   }
 
-  /// Lets the user pick their music directory using Android SAF folder picker
+  /// Lets the user pick their music directory using Android persistent SAF folder picker (with desktop fallback)
   static Future<String?> pickMusicFolder() async {
     try {
       await requestStoragePermission();
-      String? selectedDirectory = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: 'Select your Music folder',
-      );
+      String? selectedDirectory;
+
+      if (Platform.isAndroid) {
+        final safRes = await _mediaScannerChannel.invokeMapMethod<String, dynamic>(
+          'pickSafDirectory',
+          {'initialPath': '/storage/emulated/0/Music'},
+        );
+        selectedDirectory = safRes?['path'] as String?;
+      } else {
+        selectedDirectory = await FilePicker.getDirectoryPath(
+          dialogTitle: 'Select your Music folder',
+        );
+      }
 
       if (selectedDirectory != null) {
         final prefs = await SharedPreferences.getInstance();
@@ -504,47 +514,77 @@ class TaggerService {
   }
 
   static Future<bool> writeTags(Track track) async {
+    final pictures = <Picture>[];
+    if (track.coverBytes != null && track.coverBytes!.isNotEmpty) {
+      pictures.add(Picture(
+        pictureType: PictureType.coverFront,
+        bytes: track.coverBytes!,
+      ));
+    }
+
+    final tag = Tag(
+      title: track.title.isNotEmpty ? track.title : null,
+      trackArtist: track.artist.isNotEmpty ? track.artist : null,
+      album: track.album.isNotEmpty ? track.album : null,
+      year: int.tryParse(track.year.replaceAll('\u0000', '').trim()),
+      genre: track.genre.isNotEmpty ? track.genre : null,
+      trackNumber: int.tryParse(track.trackNo.replaceAll('\u0000', '').split('/').first.trim()),
+      discNumber: int.tryParse(track.discNo.replaceAll('\u0000', '').split('/').first.trim()),
+      lyrics: track.lyrics.isNotEmpty ? track.lyrics : null,
+      pictures: pictures,
+    );
+
     try {
-      final pictures = <Picture>[];
-      if (track.coverBytes != null && track.coverBytes!.isNotEmpty) {
-        pictures.add(Picture(
-          pictureType: PictureType.coverFront,
-          bytes: track.coverBytes!,
-        ));
-      }
-
-      final tag = Tag(
-        title: track.title.isNotEmpty ? track.title : null,
-        trackArtist: track.artist.isNotEmpty ? track.artist : null,
-        album: track.album.isNotEmpty ? track.album : null,
-        year: int.tryParse(track.year.replaceAll('\u0000', '').trim()),
-        genre: track.genre.isNotEmpty ? track.genre : null,
-        trackNumber: int.tryParse(track.trackNo.replaceAll('\u0000', '').split('/').first.trim()),
-        discNumber: int.tryParse(track.discNo.replaceAll('\u0000', '').split('/').first.trim()),
-        lyrics: track.lyrics.isNotEmpty ? track.lyrics : null,
-        pictures: pictures,
-      );
-
       await AudioTags.write(track.filePath, tag);
       await scanMediaFile(track.filePath);
+      track.invalidateCache();
       return true;
     } catch (e) {
-      debugPrint('Error writing tags: $e');
+      debugPrint('Direct tag write failed ($e); checking Android MediaStore fallback...');
+      if (!Platform.isAndroid) return false;
+
+      // Play-policy compliant Android 11+ Scoped Storage fallback:
+      // Write tags to an app-owned cache copy, then overwrite via MediaStore.createWriteRequest().
+      File? tempFile;
+      try {
+        final origFile = File(track.filePath);
+        if (!await origFile.exists()) return false;
+
+        final ext = p.extension(track.filePath).isNotEmpty
+            ? p.extension(track.filePath).toLowerCase()
+            : '.mp3';
+        final tempPath = p.join(
+          Directory.systemTemp.path,
+          'tunetag_edit_${DateTime.now().microsecondsSinceEpoch}$ext',
+        );
+        tempFile = await origFile.copy(tempPath);
+        await AudioTags.write(tempFile.path, tag);
+
+        final overwritten = await _mediaScannerChannel.invokeMethod<bool>(
+          'overwriteMediaFile',
+          {'targetPath': track.filePath, 'sourcePath': tempFile.path},
+        );
+        if (overwritten == true) {
+          track.invalidateCache();
+          return true;
+        }
+      } catch (fallbackErr) {
+        debugPrint('MediaStore tag write fallback failed: $fallbackErr');
+      } finally {
+        try {
+          if (tempFile != null && await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {}
+      }
       return false;
     }
   }
 
-  static Future<RenameResult> renameFile(Track track, String newFilename) async {
-    // 1. Sanitize the filename
+  static String? _sanitizeTargetFilename(Track track, String newFilename) {
     String cleaned = newFilename.replaceAll(RegExp(r'[\\/*?:"<>|\x00]'), '').trim();
-    if (cleaned.isEmpty) {
-      return RenameResult(
-        success: false,
-        message: 'Invalid filename: name cannot be empty.',
-      );
-    }
+    if (cleaned.isEmpty) return null;
 
-    // Ensure the filename retains an audio extension (prefer track's original extension)
     final originalExt = p.extension(track.filePath).toLowerCase();
     final fallbackExt = originalExt.isNotEmpty ? originalExt : '.mp3';
     if (!cleaned.contains('.')) {
@@ -555,8 +595,30 @@ class TaggerService {
         cleaned = '$cleaned$fallbackExt';
       }
     }
+    return cleaned;
+  }
 
-    // 2. Check if already named that
+  static Future<bool> _ensureAndroidReadPermission() async {
+    if (!Platform.isAndroid) return true;
+    final hasAudio = await Permission.audio.isGranted;
+    final hasStorage = await Permission.storage.isGranted;
+    if (hasAudio || hasStorage) return true;
+
+    final audioReq = await Permission.audio.request();
+    if (audioReq.isGranted) return true;
+    final storageReq = await Permission.storage.request();
+    return storageReq.isGranted;
+  }
+
+  static Future<RenameResult> renameFile(Track track, String newFilename) async {
+    final cleaned = _sanitizeTargetFilename(track, newFilename);
+    if (cleaned == null) {
+      return RenameResult(
+        success: false,
+        message: 'Invalid filename: name cannot be empty.',
+      );
+    }
+
     if (track.filename == cleaned) {
       return RenameResult(
         success: true,
@@ -565,23 +627,11 @@ class TaggerService {
       );
     }
 
-    // 3. Check storage/audio permissions on Android
-    if (Platform.isAndroid) {
-      final hasAudio = await Permission.audio.isGranted;
-      final hasStorage = await Permission.storage.isGranted;
-      if (!hasAudio && !hasStorage) {
-        final audioReq = await Permission.audio.request();
-        if (!audioReq.isGranted) {
-          final storageReq = await Permission.storage.request();
-          if (!storageReq.isGranted) {
-            return RenameResult(
-              success: false,
-              message:
-                  'Storage permission is required on Android to rename audio files.',
-            );
-          }
-        }
-      }
+    if (!await _ensureAndroidReadPermission()) {
+      return RenameResult(
+        success: false,
+        message: 'Storage permission is required on Android to rename audio files.',
+      );
     }
 
     try {
@@ -589,11 +639,11 @@ class TaggerService {
       final parentDir = file.parent.path;
       final newPath = p.join(parentDir, cleaned);
 
-      // 4. Handle files not present on disk (e.g. demo tracks or missing files)
       if (!await file.exists()) {
         final oldName = track.filename;
         track.filePath = newPath;
         track.filename = cleaned;
+        track.invalidateCache();
         return RenameResult(
           success: true,
           newPath: newPath,
@@ -601,7 +651,6 @@ class TaggerService {
         );
       }
 
-      // 5. Check if another file with this name already exists
       if (newPath != track.filePath && await File(newPath).exists()) {
         return RenameResult(
           success: false,
@@ -609,39 +658,169 @@ class TaggerService {
         );
       }
 
-      // 6. Perform file renaming with copy/delete fallback
       final oldPath = track.filePath;
       final oldName = track.filename;
+      String finalPath = newPath;
+
       try {
         await file.rename(newPath);
-      } catch (_) {
-        await file.copy(newPath);
-        await file.delete();
+        await scanMediaFile(oldPath);
+        await scanMediaFile(newPath);
+      } catch (directErr) {
+        if (Platform.isAndroid) {
+          // Use Play-compliant MediaStore.createWriteRequest + ContentResolver DISPLAY_NAME rename
+          final nativeRes = await _mediaScannerChannel.invokeMapMethod<String, dynamic>(
+            'renameMediaFile',
+            {'oldPath': oldPath, 'newName': cleaned},
+          );
+          if (nativeRes != null && nativeRes['success'] == true) {
+            finalPath = (nativeRes['newPath'] as String?) ?? newPath;
+          } else if (nativeRes != null && nativeRes['cancelled'] == true) {
+            return RenameResult(
+              success: false,
+              message: 'Rename cancelled: storage write authorization was not granted.',
+            );
+          } else {
+            final errMsg = nativeRes?['error']?.toString() ?? directErr.toString();
+            return RenameResult(
+              success: false,
+              message: 'Could not rename file: $errMsg',
+            );
+          }
+        } else {
+          await file.copy(newPath);
+          await file.delete();
+        }
       }
 
-      track.filePath = newPath;
-      track.filename = cleaned;
-
-      // 7. Inform Android MediaScanner
-      await scanMediaFile(oldPath);
-      await scanMediaFile(newPath);
+      track.filePath = finalPath;
+      track.filename = p.basename(finalPath);
+      track.invalidateCache();
 
       return RenameResult(
         success: true,
-        newPath: newPath,
-        message: 'Successfully renamed "$oldName" to "$cleaned".',
+        newPath: finalPath,
+        message: 'Successfully renamed "$oldName" to "${track.filename}".',
       );
     } catch (e) {
-      final errStr = e.toString();
-      String userFriendlyMessage = 'Failed to rename file: $errStr';
-      if (errStr.contains('errno = 1') || errStr.contains('Operation not permitted') || errStr.contains('PathAccessException')) {
-        userFriendlyMessage = 'Cannot rename file: Android Scoped Storage restriction. Renaming files on Android 11+ requires Storage Access Framework authorization for this folder.';
-      }
       return RenameResult(
         success: false,
-        message: userFriendlyMessage,
+        message: 'Failed to rename file: $e',
       );
     }
+  }
+
+  /// Batch-renames tracks cleanly, issuing at most ONE Android 11+ MediaStore write request prompt.
+  static Future<({int renamed, int alreadyNamed, int failed, bool cancelled})> batchRenameFiles(
+    List<Track> tracks,
+  ) async {
+    int renamed = 0;
+    int alreadyNamed = 0;
+    int failed = 0;
+    bool cancelled = false;
+
+    if (!await _ensureAndroidReadPermission()) {
+      return (renamed: 0, alreadyNamed: 0, failed: tracks.length, cancelled: false);
+    }
+
+    final List<({Track track, String cleaned, String oldPath})> androidQueue = [];
+
+    for (final track in tracks) {
+      final proposed = generateFilename(track);
+      final cleaned = _sanitizeTargetFilename(track, proposed);
+      if (cleaned == null) {
+        failed++;
+        continue;
+      }
+      if (track.filename == cleaned) {
+        alreadyNamed++;
+        continue;
+      }
+
+      final file = File(track.filePath);
+      final newPath = p.join(file.parent.path, cleaned);
+
+      if (!await file.exists()) {
+        track.filePath = newPath;
+        track.filename = cleaned;
+        track.invalidateCache();
+        renamed++;
+        continue;
+      }
+
+      if (newPath != track.filePath && await File(newPath).exists()) {
+        failed++;
+        continue;
+      }
+
+      try {
+        final oldPath = track.filePath;
+        await file.rename(newPath);
+        await scanMediaFile(oldPath);
+        await scanMediaFile(newPath);
+        track.filePath = newPath;
+        track.filename = cleaned;
+        track.invalidateCache();
+        renamed++;
+      } catch (_) {
+        if (Platform.isAndroid) {
+          androidQueue.add((track: track, cleaned: cleaned, oldPath: track.filePath));
+        } else {
+          try {
+            await file.copy(newPath);
+            await file.delete();
+            track.filePath = newPath;
+            track.filename = cleaned;
+            track.invalidateCache();
+            renamed++;
+          } catch (_) {
+            failed++;
+          }
+        }
+      }
+    }
+
+    if (androidQueue.isNotEmpty && Platform.isAndroid) {
+      try {
+        final itemsPayload = androidQueue
+            .map((e) => {'id': e.track.id, 'oldPath': e.oldPath, 'newName': e.cleaned})
+            .toList();
+        final nativeRes = await _mediaScannerChannel.invokeMapMethod<String, dynamic>(
+          'batchRenameMediaFiles',
+          {'items': itemsPayload},
+        );
+
+        if (nativeRes != null && nativeRes['cancelled'] == true) {
+          cancelled = true;
+          failed += androidQueue.length;
+        } else if (nativeRes != null && nativeRes['success'] == true) {
+          final results = (nativeRes['results'] as List<dynamic>? ?? []);
+          final byId = {for (final e in androidQueue) e.track.id: e.track};
+          for (final entry in results) {
+            final map = Map<String, dynamic>.from(entry as Map);
+            final id = map['id'] as String?;
+            final track = id != null ? byId[id] : null;
+            if (map['success'] == true && track != null) {
+              final finalPath = map['newPath'] as String?;
+              if (finalPath != null && finalPath.isNotEmpty) {
+                track.filePath = finalPath;
+                track.filename = p.basename(finalPath);
+                track.invalidateCache();
+              }
+              renamed++;
+            } else {
+              failed++;
+            }
+          }
+        } else {
+          failed += androidQueue.length;
+        }
+      } catch (_) {
+        failed += androidQueue.length;
+      }
+    }
+
+    return (renamed: renamed, alreadyNamed: alreadyNamed, failed: failed, cancelled: cancelled);
   }
 }
 

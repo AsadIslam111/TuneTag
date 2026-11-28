@@ -2,8 +2,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunetag/models/track.dart';
 import 'package:tunetag/models/online_metadata.dart';
+import 'package:tunetag/services/deezer_service.dart';
 import 'package:tunetag/services/itunes_service.dart';
 import 'package:tunetag/services/jiosaavn_service.dart';
+import 'package:tunetag/services/metadata_search_service.dart';
+import 'package:tunetag/services/query_sanitizer.dart';
 import 'package:tunetag/services/tagger_service.dart';
 
 void main() {
@@ -160,6 +163,84 @@ void main() {
       expect(online.title, 'Shape of You');
       expect(online.artist, 'Ed Sheeran');
       expect(online.trackNo, '4');
+    });
+  });
+
+  group('DeezerService, QuerySanitizer & Search Ranking Tests', () {
+    test('QuerySanitizer cleans filenames, placeholders, and bitrates', () {
+      expect(QuerySanitizer.clean('01_Abar_Hashimukh_320kbps.mp3'), 'Abar Hashimukh');
+      expect(QuerySanitizer.clean('Tum Hi Ho Unknown Artist'), 'Tum Hi Ho');
+      expect(QuerySanitizer.clean('05 - Shape of You [Official Video].flac'), 'Shape of You');
+    });
+
+    test('DeezerMetadata parses response and maps cleanly to OnlineMetadata', () {
+      final json = {
+        'title': 'Blinding Lights',
+        'track_position': 9,
+        'artist': {'name': 'The Weeknd'},
+        'album': {
+          'id': 137217782,
+          'title': 'After Hours',
+          'release_date': '2020-03-20',
+          'cover_xl': 'https://cdn-images.dzcdn.net/images/cover/abc/1000x1000.jpg',
+          'cover_medium': 'https://cdn-images.dzcdn.net/images/cover/abc/250x250.jpg',
+        },
+      };
+
+      final dz = DeezerMetadata.fromJson(json);
+      expect(dz.title, 'Blinding Lights');
+      expect(dz.artist, 'The Weeknd');
+      expect(dz.album, 'After Hours');
+      expect(dz.year, '2020');
+      expect(dz.trackNo, '9');
+      expect(dz.albumId, 137217782);
+
+      final online = OnlineMetadata.fromDeezer(dz);
+      expect(online.source, 'Deezer');
+      expect(online.artworkUrl, contains('1000x1000.jpg'));
+    });
+
+    test('rankAndDeduplicate ranks original exact matches over karaoke and deduplicates', () {
+      final candidates = [
+        OnlineMetadata(
+          title: 'Abar Hashimukh (Karaoke Version)',
+          artist: 'Karaoke Star',
+          album: 'Covers',
+          year: '2021',
+          genre: 'Pop',
+          trackNo: '1',
+          artworkUrl: '',
+          thumbnailUrl: '',
+          source: 'iTunes',
+        ),
+        OnlineMetadata(
+          title: 'Abar Hashimukh',
+          artist: 'Shironamhin',
+          album: 'Bondho Janala',
+          year: '2006',
+          genre: 'Bengali',
+          trackNo: '2',
+          artworkUrl: 'https://saavn/art.jpg',
+          thumbnailUrl: 'https://saavn/thumb.jpg',
+          source: 'JioSaavn',
+        ),
+        OnlineMetadata(
+          title: 'Abar Hashimukh',
+          artist: 'Shironamhin',
+          album: 'Bondho Janala',
+          year: '',
+          genre: '',
+          trackNo: '2',
+          artworkUrl: 'https://dz/art.jpg',
+          thumbnailUrl: 'https://dz/thumb.jpg',
+          source: 'Deezer',
+        ),
+      ];
+
+      final ranked = MetadataSearchService.rankAndDeduplicate(candidates, 'Abar Hashimukh Shironamhin');
+      expect(ranked.length, 2);
+      expect(ranked.first.artist, 'Shironamhin');
+      expect(ranked.first.source, 'JioSaavn');
     });
   });
 }

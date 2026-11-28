@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'query_sanitizer.dart';
 
 class JioSaavnMetadata {
   final String title;
@@ -83,18 +84,9 @@ class JioSaavnService {
   static const String _searchUrl =
       'https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=android';
 
-  static String sanitizeQuery(String query) {
-    var cleaned = query.replaceAll(RegExp(r'\(.*?\)'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\[.*?\]'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\b(feat|ft)\.?\s*.*$', caseSensitive: false), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (cleaned.isEmpty && query.trim().isNotEmpty) {
-      cleaned = query.replaceAll(RegExp(r'[\[\]()]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-    }
-    return cleaned;
-  }
+  static String sanitizeQuery(String query) => QuerySanitizer.clean(query);
 
-  static Future<List<JioSaavnMetadata>> search(String query, {int limit = 15}) async {
+  static Future<List<JioSaavnMetadata>> search(String query, {int limit = 12}) async {
     final sanitizedQuery = sanitizeQuery(query);
     if (sanitizedQuery.trim().isEmpty) return [];
 

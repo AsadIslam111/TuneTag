@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/track.dart';
 import '../models/online_metadata.dart';
-import '../services/itunes_service.dart';
-import '../services/jiosaavn_service.dart';
+import '../services/metadata_search_service.dart';
+import '../services/query_sanitizer.dart';
 import '../services/lrclib_service.dart';
 import '../services/simpmusic_service.dart';
 import '../services/tagger_service.dart';
+import '../widgets/rename_confirm_dialog.dart';
 
 class SingleTagEditorScreen extends StatefulWidget {
   final Track track;
@@ -113,7 +114,10 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Failed to save tags to file.'),
+            content: Text(
+              'Failed to save tags to file.',
+              style: TextStyle(color: Theme.of(context).colorScheme.onError),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -143,155 +147,10 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
     }
 
     // Confirmation dialog before renaming
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Icon(Icons.drive_file_rename_outline, color: Theme.of(context).colorScheme.primary, size: 22),
-            const SizedBox(width: 10),
-            const Text('Confirm File Rename', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Are you sure you want to rename this audio file on your device storage?',
-              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            // Material 3 Comparison Block with High Text Contrast & Visibility
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 1. Current Filename Card (M3 surfaceContainerHighest)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.audio_file_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 6),
-                          Text(
-                            'CURRENT FILENAME',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        t.filename,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
-                    ),
-                    child: Icon(
-                      Icons.arrow_downward_rounded,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                      size: 16,
-                    ),
-                  ),
-                ),
-                // 2. Proposed Filename Card (M3 primaryContainer)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.drive_file_rename_outline, size: 14, color: Theme.of(context).colorScheme.onPrimaryContainer),
-                          const SizedBox(width: 6),
-                          Text(
-                            'NEW FILENAME',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                              color: Theme.of(context).colorScheme.onPrimaryContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        proposedName,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm Rename', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+    final confirmed = await showRenameConfirmDialog(
+      context,
+      currentName: t.filename,
+      proposedName: proposedName,
     );
 
     if (confirmed != true) return;
@@ -329,12 +188,12 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
         SnackBar(
           content: Row(
             children: [
-              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.onErrorContainer, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   result.message,
-                  style: const TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onErrorContainer),
                 ),
               ),
             ],
@@ -346,7 +205,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
           action: result.message.toLowerCase().contains('permission')
               ? SnackBarAction(
                   label: 'Settings',
-                  textColor: Theme.of(context).colorScheme.primary,
+                  textColor: Theme.of(context).colorScheme.onErrorContainer,
                   onPressed: () => openAppSettings(),
                 )
               : null,
@@ -467,14 +326,10 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
   }
 
   void _openAutoFillModal() {
-    String query = ('${_titleController.text} ${_artistController.text}').replaceAll('\u0000', '').trim();
+    String query = QuerySanitizer.clean('${_titleController.text} ${_artistController.text}');
     if (query.isEmpty) {
-      query = widget.track.filePath
-          .split(RegExp(r'[/\\]'))
-          .last
-          .replaceAll(RegExp(r'\.mp3$', caseSensitive: false), '')
-          .replaceAll(RegExp(r'[_\-\.]+'), ' ')
-          .trim();
+      final fileName = widget.track.filePath.split(RegExp(r'[/\\]')).last;
+      query = QuerySanitizer.clean(fileName);
     }
     showModalBottomSheet(
       context: context,
@@ -673,7 +528,7 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                     children: [
                       const Text('Auto-Fill Metadata', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
-                      Text('Search JioSaavn & iTunes for official tags & art', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      Text('Search iTunes, Deezer & JioSaavn for tags & art', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ],
                   ),
                 ),
@@ -1024,9 +879,9 @@ class _SingleTagEditorScreenState extends State<SingleTagEditorScreen> {
                         Expanded(
                           child: Text(
                             t.filename,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onSecondaryContainer,
                               fontWeight: FontWeight.bold,
                               fontFamily: 'monospace',
                             ),
@@ -1162,7 +1017,8 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
   List<OnlineMetadata> _results = [];
   bool _isLoading = false;
   int _displayLimit = 10;
-  String _selectedSource = 'Auto'; // 'Auto', 'JioSaavn', 'iTunes'
+  int? _applyingIndex;
+  String _selectedSource = 'Auto'; // 'Auto', 'iTunes', 'Deezer', 'JioSaavn'
   String? _fallbackNotice;
 
   @override
@@ -1185,40 +1041,31 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
     setState(() {
       _isLoading = true;
       _fallbackNotice = null;
+      _applyingIndex = null;
       _displayLimit = 10;
     });
 
-    List<OnlineMetadata> results = [];
-    String? notice;
-
-    try {
-      if (_selectedSource == 'JioSaavn') {
-        final jioRes = await JioSaavnService.search(q);
-        results = jioRes.map((m) => OnlineMetadata.fromJioSaavn(m)).toList();
-      } else if (_selectedSource == 'iTunes') {
-        final itunesRes = await ItunesService.search(q);
-        results = itunesRes.map((m) => OnlineMetadata.fromItunes(m)).toList();
-      } else {
-        // Auto mode: Default to JioSaavn, fallback to iTunes if no results
-        final jioRes = await JioSaavnService.search(q);
-        if (jioRes.isNotEmpty) {
-          results = jioRes.map((m) => OnlineMetadata.fromJioSaavn(m)).toList();
-        } else {
-          final itunesRes = await ItunesService.search(q);
-          if (itunesRes.isNotEmpty) {
-            notice = 'No JioSaavn matches. Showing iTunes results.';
-            results = itunesRes.map((m) => OnlineMetadata.fromItunes(m)).toList();
-          }
-        }
-      }
-    } catch (_) {}
+    final resp = await MetadataSearchService.search(q, source: _selectedSource);
 
     if (mounted) {
       setState(() {
-        _results = results;
-        _fallbackNotice = notice;
+        _results = resp.results;
+        _fallbackNotice = resp.notice;
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _handleApply(int idx, OnlineMetadata item) async {
+    if (_applyingIndex != null) return;
+    if (item.source == 'Deezer' && item.albumId != null && (item.year.isEmpty || item.genre.isEmpty)) {
+      setState(() => _applyingIndex = idx);
+      final enriched = await MetadataSearchService.enrichOnApply(item);
+      if (!mounted) return;
+      setState(() => _applyingIndex = null);
+      widget.onSelect(enriched);
+    } else {
+      widget.onSelect(item);
     }
   }
 
@@ -1299,23 +1146,28 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
             const SizedBox(height: 10),
 
             // Source Selector Chips
-            Row(
-              children: [
-                Text(
-                  'Source: ',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.outline,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Text(
+                    'Source: ',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.outline,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                _buildSourceChip('Auto', Icons.auto_mode_rounded),
-                const SizedBox(width: 6),
-                _buildSourceChip('JioSaavn', Icons.music_note_rounded),
-                const SizedBox(width: 6),
-                _buildSourceChip('iTunes', Icons.album_outlined),
-              ],
+                  const SizedBox(width: 6),
+                  _buildSourceChip('Auto', Icons.auto_mode_rounded),
+                  const SizedBox(width: 6),
+                  _buildSourceChip('iTunes', Icons.album_outlined),
+                  const SizedBox(width: 6),
+                  _buildSourceChip('Deezer', Icons.equalizer_rounded),
+                  const SizedBox(width: 6),
+                  _buildSourceChip('JioSaavn', Icons.music_note_rounded),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
 
@@ -1386,7 +1238,18 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
                             }
 
                             final item = _results[idx];
-                            final isJio = item.source == 'JioSaavn';
+                            final Color badgeBg;
+                            final Color badgeFg;
+                            if (item.source == 'JioSaavn') {
+                              badgeBg = isDark ? Colors.teal.shade900 : Colors.teal.shade50;
+                              badgeFg = isDark ? Colors.tealAccent.shade200 : Colors.teal.shade800;
+                            } else if (item.source == 'Deezer') {
+                              badgeBg = isDark ? Colors.purple.shade900 : Colors.purple.shade50;
+                              badgeFg = isDark ? Colors.purpleAccent.shade100 : Colors.purple.shade800;
+                            } else {
+                              badgeBg = isDark ? Colors.blue.shade900 : Colors.blue.shade50;
+                              badgeFg = isDark ? Colors.lightBlueAccent.shade100 : Colors.blue.shade800;
+                            }
 
                             return ListTile(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -1432,9 +1295,7 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                         decoration: BoxDecoration(
-                                          color: isJio
-                                              ? (isDark ? Colors.teal.shade900 : Colors.teal.shade50)
-                                              : (isDark ? Colors.blue.shade900 : Colors.blue.shade50),
+                                          color: badgeBg,
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: Text(
@@ -1442,7 +1303,7 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
                                           style: TextStyle(
                                             fontSize: 9,
                                             fontWeight: FontWeight.bold,
-                                            color: isJio ? Colors.teal : Colors.blue,
+                                            color: badgeFg,
                                           ),
                                         ),
                                       ),
@@ -1469,8 +1330,10 @@ class _MetadataSearchBottomSheetState extends State<_MetadataSearchBottomSheet> 
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                                   visualDensity: VisualDensity.compact,
                                 ),
-                                onPressed: () => widget.onSelect(item),
-                                child: const Text('Apply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                onPressed: _applyingIndex != null ? null : () => _handleApply(idx, item),
+                                child: _applyingIndex == idx
+                                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : const Text('Apply', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                             );
                           },

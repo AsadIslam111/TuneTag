@@ -5,6 +5,7 @@ import '../models/track.dart';
 import '../services/tagger_service.dart';
 import 'single_tag_editor_screen.dart';
 import 'settings_screen.dart';
+import '../widgets/rename_confirm_dialog.dart';
 
 class LibraryScreen extends StatefulWidget {
   final List<Track> tracks;
@@ -166,161 +167,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Icon(Icons.drive_file_rename_outline, color: Theme.of(context).colorScheme.primary, size: 22),
-            const SizedBox(width: 10),
-            const Flexible(
-              child: Text(
-                'Confirm File Rename',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Rename this audio file on your storage using the active template?',
-              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            // Material 3 Comparison Block with High Text Contrast & Visibility
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 1. Current Filename Card (M3 surfaceContainerHighest)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.audio_file_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 6),
-                          Text(
-                            'CURRENT FILENAME',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        track.filename,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
-                    ),
-                    child: Icon(
-                      Icons.arrow_downward_rounded,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                      size: 16,
-                    ),
-                  ),
-                ),
-                // 2. Proposed Filename Card (M3 primaryContainer)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.drive_file_rename_outline, size: 14, color: Theme.of(context).colorScheme.onPrimaryContainer),
-                          const SizedBox(width: 6),
-                          Text(
-                            'NEW FILENAME',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                              color: Theme.of(context).colorScheme.onPrimaryContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        proposedName,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm Rename', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+    final confirmed = await showRenameConfirmDialog(
+      context,
+      currentName: track.filename,
+      proposedName: proposedName,
     );
 
     if (confirmed != true) return;
@@ -358,9 +208,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
         SnackBar(
           content: Row(
             children: [
-              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.onErrorContainer, size: 20),
               const SizedBox(width: 10),
-              Expanded(child: Text(result.message)),
+              Expanded(
+                child: Text(
+                  result.message,
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onErrorContainer),
+                ),
+              ),
             ],
           ),
           backgroundColor: Theme.of(context).colorScheme.errorContainer,
@@ -370,7 +225,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           action: result.message.toLowerCase().contains('permission')
               ? SnackBarAction(
                   label: 'Settings',
-                  textColor: Theme.of(context).colorScheme.primary,
+                  textColor: Theme.of(context).colorScheme.onErrorContainer,
                   onPressed: () => openAppSettings(),
                 )
               : null,
@@ -477,46 +332,55 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     if (confirmed != true) return;
 
-    int successCount = 0;
-    int alreadyNamedCount = 0;
-
-    for (final track in selectedTracks) {
-      final proposed = TaggerService.generateFilename(track);
-      final res = await TaggerService.renameFile(track, proposed);
-      if (res.success) {
-        if (res.isAlreadyNamed) {
-          alreadyNamedCount++;
-        } else {
-          successCount++;
-        }
-      }
-    }
+    final batchRes = await TaggerService.batchRenameFiles(selectedTracks);
 
     if (!mounted) return;
     setState(() {
       _isSelectMode = false;
       _selectedIds.clear();
+      _invalidateFilteredTracks();
     });
+
+    final hasErrorOnly = batchRes.renamed == 0 && batchRes.alreadyNamed == 0 && batchRes.failed > 0;
+    final bgColor = hasErrorOnly
+        ? Theme.of(context).colorScheme.errorContainer
+        : Theme.of(context).colorScheme.primaryContainer;
+    final fgColor = hasErrorOnly
+        ? Theme.of(context).colorScheme.onErrorContainer
+        : Theme.of(context).colorScheme.onPrimaryContainer;
+
+    final summaryText = batchRes.cancelled
+        ? 'Batch rename cancelled: storage write authorization was not granted.'
+        : batchRes.failed > 0
+            ? 'Batch rename: ${batchRes.renamed} renamed, ${batchRes.alreadyNamed} in sync, ${batchRes.failed} failed.'
+            : 'Batch rename complete: ${batchRes.renamed} renamed, ${batchRes.alreadyNamed} already in sync.';
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+            Icon(
+              hasErrorOnly ? Icons.error_outline : Icons.check_circle_rounded,
+              color: fgColor,
+              size: 20,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Batch rename complete: $successCount renamed, $alreadyNamedCount already in sync.',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                summaryText,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fgColor),
               ),
             ),
           ],
         ),
-        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        backgroundColor: bgColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+          side: BorderSide(
+            color: (hasErrorOnly ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary)
+                .withValues(alpha: 0.4),
+          ),
         ),
         duration: const Duration(seconds: 4),
       ),
@@ -558,11 +422,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Rescan Folder',
-            onPressed: _rescanFolder,
-          ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: 'Settings',
@@ -648,42 +507,43 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 width: 1.2,
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
-                  ),
-                  child: Icon(Icons.folder_special_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                      ),
+                      child: Icon(Icons.folder_special_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Row(
                         children: [
                           Container(
-                            width: 6,
-                            height: 6,
+                            width: 7,
+                            height: 7,
                             decoration: const BoxDecoration(
                               color: Color(0xFF4ADE80),
                               shape: BoxShape.circle,
                             ),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              'MUSIC FOLDER',
+                              _currentFolder != null && p.basename(_currentFolder!).isNotEmpty
+                                  ? p.basename(_currentFolder!)
+                                  : 'Default Device Music',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
-                                color: Theme.of(context).colorScheme.secondary,
+                                color: Theme.of(context).colorScheme.onSecondaryContainer,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -691,46 +551,56 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _currentFolder ?? 'Default Device Music',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: _changeFolder,
+                      icon: const Icon(Icons.drive_file_move_outlined, size: 14),
+                      label: const Text('Change', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        visualDensity: VisualDensity.compact,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'Rescan folder',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: _isScanning
+                          ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary))
+                          : const Icon(Icons.autorenew, size: 18),
+                      onPressed: _isScanning ? null : _rescanFolder,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _changeFolder,
-                  icon: const Icon(Icons.drive_file_move_outlined, size: 14),
-                  label: const Text('Change', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    visualDensity: VisualDensity.compact,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                if (_currentFolder != null && _currentFolder!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _currentFolder!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                        color: Theme.of(context).colorScheme.onSecondaryContainer.withValues(alpha: 0.85),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                IconButton.filledTonal(
-                  tooltip: 'Rescan folder',
-                  style: IconButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: _isScanning
-                      ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary))
-                      : const Icon(Icons.autorenew, size: 18),
-                  onPressed: _isScanning ? null : _rescanFolder,
-                ),
+                ],
               ],
             ),
           ),
@@ -784,69 +654,36 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                         const SizedBox(width: 8),
 
-                        // Missing Tags Filter Capsule
-                        SizedBox(
-                          height: 36,
-                          child: FilterChip(
-                            showCheckmark: false,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            labelPadding: EdgeInsets.zero,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                            label: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text('Missing Tags', style: TextStyle(fontSize: 11)),
-                                if (missingTagsCount > 0) ...[
-                                  const SizedBox(width: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.error,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      '',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(context).colorScheme.onError,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            avatar: Icon(
-                              Icons.warning_amber_rounded,
-                              size: 14,
-                              color: _filterMissing
-                                  ? Theme.of(context).colorScheme.onErrorContainer
-                                  : Theme.of(context).colorScheme.error,
-                            ),
-                            selected: _filterMissing,
-                            selectedColor: Theme.of(context).colorScheme.errorContainer,
-                            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-                            onSelected: (val) {
-                              setState(() {
-                                _filterMissing = val;
-                                if (val) _filterOrganized = false;
-                                _invalidateFilteredTracks();
-                              });
-                            },
-                          ),
+                        // Missing Tags Filter Pill
+                        _buildStatusFilterChip(
+                          label: 'Missing Tags',
+                          icon: Icons.warning_amber_rounded,
+                          count: missingTagsCount,
+                          isSelected: _filterMissing,
+                          accentColor: Theme.of(context).colorScheme.error,
+                          onAccentColor: Theme.of(context).colorScheme.onError,
+                          selectedBg: Theme.of(context).colorScheme.errorContainer,
+                          selectedFg: Theme.of(context).colorScheme.onErrorContainer,
+                          onSelected: (val) {
+                            setState(() {
+                              _filterMissing = val;
+                              if (val) _filterOrganized = false;
+                              _invalidateFilteredTracks();
+                            });
+                          },
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
 
-                        // Organized Filter
-                        FilterChip(
-                          showCheckmark: false,
-                          label: const Text('Organized', style: TextStyle(fontSize: 11)),
-                          avatar: Icon(Icons.verified, size: 14, color: Theme.of(context).colorScheme.primary),
-                          selected: _filterOrganized,
-                          selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                          backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+                        // Organized Filter Pill (identical shape & proportions)
+                        _buildStatusFilterChip(
+                          label: 'Organized',
+                          icon: Icons.verified,
+                          count: totalTracks - missingTagsCount,
+                          isSelected: _filterOrganized,
+                          accentColor: Theme.of(context).colorScheme.primary,
+                          onAccentColor: Theme.of(context).colorScheme.onPrimary,
+                          selectedBg: Theme.of(context).colorScheme.primaryContainer,
+                          selectedFg: Theme.of(context).colorScheme.onPrimaryContainer,
                           onSelected: (val) {
                             setState(() {
                               _filterOrganized = val;
@@ -1750,6 +1587,70 @@ class _LibraryScreenState extends State<LibraryScreen> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildStatusFilterChip({
+    required String label,
+    required IconData icon,
+    required int count,
+    required bool isSelected,
+    required Color accentColor,
+    required Color onAccentColor,
+    required Color selectedBg,
+    required Color selectedFg,
+    required ValueChanged<bool> onSelected,
+  }) {
+    return SizedBox(
+      height: 36,
+      child: FilterChip(
+        showCheckmark: false,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        labelPadding: const EdgeInsets.only(left: 2, right: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        label: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                color: isSelected ? selectedFg : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: onAccentColor,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        avatar: Icon(
+          icon,
+          size: 14,
+          color: isSelected ? selectedFg : accentColor,
+        ),
+        selected: isSelected,
+        selectedColor: selectedBg,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+        onSelected: onSelected,
+      ),
     );
   }
 

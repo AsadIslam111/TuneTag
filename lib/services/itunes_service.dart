@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'query_sanitizer.dart';
 
 class ItunesMetadata {
   final String title;
@@ -44,23 +45,20 @@ class ItunesMetadata {
 class ItunesService {
   static const String _searchUrl = 'https://itunes.apple.com/search';
 
-  static String sanitizeQuery(String query) {
-    var cleaned = query.replaceAll(RegExp(r'\(.*?\)'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\[.*?\]'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\b(feat|ft)\.?\s*.*$', caseSensitive: false), '');
-    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (cleaned.isEmpty && query.trim().isNotEmpty) {
-      cleaned = query.replaceAll(RegExp(r'[\[\]()]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-    }
-    return cleaned;
-  }
+  static String sanitizeQuery(String query) => QuerySanitizer.clean(query);
 
-  static Future<List<ItunesMetadata>> search(String query, {int limit = 25}) async {
+  static Future<List<ItunesMetadata>> search(
+    String query, {
+    int limit = 15,
+    String country = 'US',
+  }) async {
     final sanitizedQuery = sanitizeQuery(query);
     if (sanitizedQuery.trim().isEmpty) return [];
 
     try {
-      final uri = Uri.parse('$_searchUrl?term=${Uri.encodeComponent(sanitizedQuery)}&entity=song&limit=$limit&explicit=Yes&country=US');
+      final uri = Uri.parse(
+        '$_searchUrl?term=${Uri.encodeComponent(sanitizedQuery)}&entity=song&limit=$limit&explicit=Yes&country=$country',
+      );
       final resp = await http.get(uri, headers: {
         'User-Agent': 'MP3TaggerFlutter/1.0',
       }).timeout(const Duration(seconds: 8));
